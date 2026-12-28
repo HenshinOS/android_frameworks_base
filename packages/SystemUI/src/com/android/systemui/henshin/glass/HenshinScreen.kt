@@ -33,6 +33,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
+import com.android.systemui.henshin.controls.GlassStyle
 import com.kyant.backdrop.Backdrop
 import kotlinx.coroutines.delay
 
@@ -78,6 +79,7 @@ fun rememberHenshinScreen(
     capture: HenshinScreenCapture,
     isWanted: Boolean,
     blur: Dp,
+    style: GlassStyle = GlassStyle.Liquid,
 ): HenshinScreen? {
     if (!isWanted) return null
     val view = LocalView.current
@@ -86,12 +88,12 @@ fun rememberHenshinScreen(
     val isNight = isSystemInDarkTheme()
     val radius = with(LocalDensity.current) { blur.toPx() }
     val screen = remember { HenshinScreen() }
-    LaunchedEffect(view, isLying, isNight, radius) {
+    LaunchedEffect(view, isLying, isNight, radius, style) {
         // The apps need a moment until they have turned or changed their colors.
         if (screen.picture != null) delay(600)
         val window = view.viewRootImpl?.surfaceControl?.takeIf { it.isValid }
         val picture =
-            window?.let { capture.take(view.display.displayId, it, frost(radius, isNight)) }
+            window?.let { capture.take(view.display.displayId, it, frost(radius, isNight, style)) }
         if (picture != null) screen.scale = view.rootView.width.toFloat() / picture.width
         screen.picture = picture?.asImageBitmap()
         screen.show()
@@ -100,12 +102,12 @@ fun rememberHenshinScreen(
 }
 
 /** Blur, more color, and as much shade or light as the text on the glass needs. */
-private fun frost(radius: Float, isNight: Boolean): RenderEffect {
+private fun frost(radius: Float, isNight: Boolean, style: GlassStyle): RenderEffect {
     val size = radius * HenshinScreenCapture.SCALE
     val blur = RenderEffect.createBlurEffect(size, size, Shader.TileMode.CLAMP)
-    val colors = ColorMatrix().apply { setSaturation(1.5f) }
-    val gain = if (isNight) .48f else .5f
-    val lift = if (isNight) 20f else 124f
+    val colors = ColorMatrix().apply { setSaturation(style.saturation) }
+    val gain = (if (isNight) .48f else .5f) * style.contrast
+    val lift = (if (isNight) 20f else 124f) + style.brightness * 255f + 128f * (1f - style.contrast)
     colors.postConcat(
         ColorMatrix(
             floatArrayOf(

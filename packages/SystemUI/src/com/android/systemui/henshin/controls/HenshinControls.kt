@@ -12,6 +12,8 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -83,6 +85,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -124,6 +127,7 @@ import com.android.systemui.volume.panel.component.volume.slider.ui.viewmodel.Au
 import com.kyant.backdrop.drawBackdrop
 import com.kyant.backdrop.effects.lens
 import com.kyant.backdrop.highlight.Highlight
+import com.kyant.backdrop.highlight.HighlightStyle
 import com.kyant.backdrop.shadow.Shadow
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -134,9 +138,6 @@ internal val GAP = 16.dp
 val HENSHIN_SIDE = 32.dp
 /** Between a button and its name. */
 internal val NAME_TOP = 4.dp
-private val NIGHT_EDGE = Highlight(width = 1.dp, alpha = .8f)
-private val DAY_EDGE = Highlight(width = 1.dp)
-private val DAY_SHADOW = Shadow(radius = 14.dp, color = Color(0xFF0B1220).copy(alpha = .10f))
 private val SUN_BRIGHT = Color(0xFFFFC65C)
 private val SUN_DEEP = Color(0xFFE98A1F)
 
@@ -149,7 +150,7 @@ fun rememberPanelGlass(
     isOpen: Boolean = true,
 ): HenshinGlass {
     val intensity by repository.glassIntensity.collectAsStateWithLifecycle()
-    val roundness by repository.corner.collectAsStateWithLifecycle()
+    val style by repository.glassStyle.collectAsStateWithLifecycle()
     val isHenshin by repository.isHenshin.collectAsStateWithLifecycle()
     val isSolid = isPanelSolid(repository, isBlurred)
     val isNight = isSystemInDarkTheme()
@@ -158,10 +159,11 @@ fun rememberPanelGlass(
             repository.screenCapture,
             isWanted = isHenshin && !isSolid && isOpen,
             HenshinGlass.frost(intensity),
+            style,
         )
-    return remember(intensity, isNight, isBlurred, screen, roundness, isSolid) {
-        val corner = HenshinGlass.corner(roundness)
-        HenshinGlass.of(isNight, isBlurred, intensity, screen, corner, isSolid)
+    return remember(intensity, isNight, isBlurred, screen, isSolid, style) {
+        val corner = HenshinGlass.corner(style.corner)
+        HenshinGlass.of(isNight, isBlurred, intensity, screen, corner, isSolid, style)
     }
 }
 
@@ -201,32 +203,88 @@ fun henshinScrimColor(repository: HenshinControlsRepository, isBlurred: Boolean)
 
 /** The ground of one block. */
 internal fun Modifier.block(glass: HenshinGlass, color: () -> Color = { glass.block }): Modifier =
-    if (glass.screen != null) glassBlock(glass, glass.screen, color) else plainBlock(glass, color)
+    if (glass.screen != null) glassBlock(glass, glass.screen, color)
+    else plainBlock(glass, color)
+
+/** The ground of a block, after the color the user chose for it, if any. */
+private fun HenshinGlass.ground(color: Color): Color =
+    style.surfaceColor?.let { Color(it) } ?: color
 
 private fun Modifier.glassBlock(glass: HenshinGlass, screen: HenshinScreen, color: () -> Color) =
     drawBackdrop(
         backdrop = screen,
         shape = { glass.shape },
-        effects = { lens(16.dp.toPx(), 32.dp.toPx()) },
-        highlight = { if (glass.isNight) NIGHT_EDGE else DAY_EDGE },
-        shadow = { if (glass.isNight) null else DAY_SHADOW },
-        onDrawSurface = { drawRect(color()) },
+        effects = {
+            lens(
+                glass.style.refractionHeight.dp.toPx(),
+                glass.style.refractionAmount.dp.toPx(),
+                depthEffect = glass.style.depth,
+                chromaticAberration = glass.style.chromaticAberration,
+            )
+        },
+        highlight = {
+            if (!glass.style.highlight) null
+            else {
+                val light = glass.style.highlightColor?.let { Color(it) }
+                Highlight(
+                    width = glass.style.highlightWidth.dp,
+                    blurRadius = glass.style.highlightBlur.dp,
+                    alpha =
+                        if (glass.isNight) glass.style.highlightAlpha * .8f
+                        else glass.style.highlightAlpha,
+                    style = light?.let { HighlightStyle.Default(color = it) }
+                        ?: HighlightStyle.Default,
+                )
+            }
+        },
+        shadow = {
+            if (!glass.style.shadow) null
+            else {
+                val c = glass.style.shadowColor?.let { Color(it) } ?: Color(0xFF0B1220)
+                Shadow(
+                    radius = glass.style.shadowRadius.dp,
+                    offset = DpOffset(0.dp, glass.style.shadowOffset.dp),
+                    color = c.copy(alpha = if (glass.isNight) glass.style.shadowAlpha * .6f else glass.style.shadowAlpha),
+                )
+            }
+        },
+        onDrawSurface = { drawRect(glass.ground(color())) },
+        onDrawFront = {
+            // A chosen edge color is drawn over the block. Without one, the highlight is the edge.
+            val edge = glass.style.borderColor
+            if (edge != null && glass.style.border) {
+                val line = 1.dp.toPx()
+                drawRoundRect(
+                    color = Color(edge).copy(alpha = glass.style.borderAlpha),
+                    topLeft = Offset(line / 2, line / 2),
+                    size = Size(size.width - line, size.height - line),
+                    cornerRadius = CornerRadius(glass.corner.toPx()),
+                    style = Stroke(line),
+                )
+            }
+        },
     )
 
 private fun Modifier.plainBlock(glass: HenshinGlass, color: () -> Color) =
     drawWithContent {
             val radius = CornerRadius(glass.corner.toPx())
             val line = 1.dp.toPx()
-            drawRoundRect(color(), cornerRadius = radius)
+            drawRoundRect(glass.ground(color()), cornerRadius = radius)
             // The edge is above the content, as some blocks have a ground of their own.
             drawContent()
-            drawRoundRect(
-                Brush.verticalGradient(listOf(glass.blockRim, Color.Transparent)),
-                topLeft = Offset(line / 2, line / 2),
-                size = Size(size.width - line, size.height - line),
-                cornerRadius = radius,
-                style = Stroke(line),
-            )
+            if (glass.style.border) {
+                val rim =
+                    (glass.style.borderColor?.let { Color(it) } ?: glass.blockRim).copy(
+                        alpha = glass.blockRim.alpha * glass.style.borderAlpha
+                    )
+                drawRoundRect(
+                    Brush.verticalGradient(listOf(rim, Color.Transparent)),
+                    topLeft = Offset(line / 2, line / 2),
+                    size = Size(size.width - line, size.height - line),
+                    cornerRadius = radius,
+                    style = Stroke(line),
+                )
+            }
         }
         .clip(glass.shape)
 
@@ -587,11 +645,13 @@ private fun TileButton(
     isSmall: Boolean,
     color: () -> Color,
     corner: Dp,
+    style: GlassStyle,
     modifier: Modifier,
     onLongPress: (() -> Unit)? = null,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val haptics = LocalHapticFeedback.current
+    val interaction = remember { MutableInteractionSource() }
     val expandable = remember { Expandable(mutableSetOf()) }
     val detailsLabel = onLongPress?.let { stringResource(R.string.henshin_show_details) }
     Expandable(
@@ -606,7 +666,10 @@ private fun TileButton(
         val isSwitch = isSmall && state.handlesToggleClick
         Box(
             Modifier.fillMaxSize()
+                .glassPress(style, interaction, RoundedCornerShape(corner))
                 .combinedClickable(
+                    interactionSource = interaction,
+                    indication = LocalIndication.current,
                     enabled = true,
                     onClick = {
                         if (!state.handlesMainClick) return@combinedClickable
@@ -655,6 +718,7 @@ internal fun TileBlock(
                 isSmall = true,
                 color = { ground },
                 corner = glass.corner,
+                style = glass.style,
                 Modifier.fillMaxWidth().aspectRatio(1f).block(glass) { ground },
                 onLongPress,
             ) {
@@ -675,6 +739,7 @@ internal fun TileBlock(
         isSmall = !isWide,
         color = { ground },
         corner = glass.corner,
+        style = glass.style,
         Modifier.fillMaxSize().block(glass) { ground },
         onLongPress,
     ) {
@@ -927,6 +992,7 @@ private fun LinkLine(
         isSmall = false,
         color = { Color.Transparent },
         corner = glass.cornerOf(42.dp),
+        style = glass.style,
         Modifier.fillMaxWidth()
             .height(42.dp)
             .expandedSource(expansion, blockId)
@@ -958,6 +1024,7 @@ private fun LinkDot(
         isSmall = true,
         color = { ground },
         corner = glass.cornerOf(size),
+        style = glass.style,
         Modifier.size(size)
             .expandedSource(expansion, blockId)
             .clip(glass.shapeOf(size))
@@ -1013,6 +1080,7 @@ private fun MediaBlock(
         return
     }
     val open = remember { Expandable(mutableSetOf()) }
+    val interaction = remember { MutableInteractionSource() }
     Expandable(
         expandable = open,
         controller = rememberExpandableController(color = { glass.block }, shape = glass.shape),
@@ -1022,9 +1090,12 @@ private fun MediaBlock(
     ) { source ->
         Box(
             Modifier.fillMaxSize()
+                .glassPress(glass.style, interaction, glass.shape)
                 // Only a player opens its card: without one there is nothing more to show. A tap
                 // opens it as well, and the app is opened from the card.
                 .combinedClickable(
+                    interactionSource = interaction,
+                    indication = LocalIndication.current,
                     onClickLabel = detailsLabel,
                     onLongClickLabel = detailsLabel,
                     onLongClick =

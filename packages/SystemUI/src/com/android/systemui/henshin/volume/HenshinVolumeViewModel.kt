@@ -20,6 +20,7 @@ import com.android.settingslib.volume.shared.model.RingerMode
 import com.android.systemui.dagger.qualifiers.Application
 import com.android.systemui.dagger.qualifiers.Background
 import com.android.systemui.haptics.slider.compose.ui.SliderHapticsViewModel
+import com.android.systemui.henshin.controls.GlassStyle
 import com.android.systemui.statusbar.VibratorHelper
 import com.android.systemui.volume.Events
 import com.android.systemui.volume.VolumeDialogControllerImpl
@@ -48,6 +49,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.map
@@ -136,6 +138,24 @@ constructor(
                 )
                 .coerceIn(0, 100)
         }
+
+    /** The whole look of the glass, which Settings writes as one JSON text. */
+    val glassStyle: StateFlow<GlassStyle> =
+        combine(
+                setting(Settings.Secure.getUriFor(GlassStyle.KEY)) {
+                    Settings.Secure.getStringForUser(
+                        resolver,
+                        GlassStyle.KEY,
+                        UserHandle.USER_CURRENT,
+                    )
+                },
+                glassIntensity,
+            ) { text, intensity ->
+                if (text.isNullOrBlank())
+                    GlassStyle.Liquid.copy(blur = HenshinGlass.frost(intensity).value)
+                else GlassStyle.parse(text)
+            }
+            .stateIn(scope, SharingStarted.Eagerly, GlassStyle.Liquid)
 
     /** Whether the panels are solid and not of glass. Settings writes it. */
     val isSolid: StateFlow<Boolean> =

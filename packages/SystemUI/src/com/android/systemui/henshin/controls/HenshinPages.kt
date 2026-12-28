@@ -130,24 +130,29 @@ internal class PagesState {
 }
 
 /** Stops at whole pages, and goes at most one further. */
-private class PageFling(private val state: PagesState, density: Density) : FlingBehavior {
-    private val least = with(density) { 250.dp.toPx() }
+private class PageFling(
+    private val state: PagesState,
+    density: Density,
+    private val style: GlassStyle,
+) : FlingBehavior {
+    private val least = with(density) { (250.dp * style.dragResponsiveness).toPx() }
 
     override suspend fun ScrollScope.performFling(initialVelocity: Float): Float {
         if (state.stride == 0) return initialVelocity
+        val velocity = initialVelocity * style.dragResponsiveness
         val now = state.scroll.value.toFloat()
         val place = now / state.stride
         val page =
             when {
-                initialVelocity > least -> floor(place) + 1
-                initialVelocity < -least -> ceil(place) - 1
+                velocity > least -> floor(place) + 1
+                velocity < -least -> ceil(place) - 1
                 else -> place.roundToInt().toFloat()
             }
         val way = page.coerceIn(0f, state.count - 1f) * state.stride - now
         // The panels may go on with it.
-        if (way == 0f) return initialVelocity
+        if (way == 0f) return velocity
         var last = 0f
-        animate(0f, way, initialVelocity, spring(1f, 380f)) { value, _ ->
+        animate(0f, way, velocity, spring(1f, 380f * style.dragResponsiveness)) { value, _ ->
             scrollBy(value - last)
             last = value
         }
@@ -297,7 +302,10 @@ internal fun ControlPages(
                         state.scroll,
                         overscrollEffect = null,
                         enabled = count > 1 && held == null,
-                        flingBehavior = remember(state, density) { PageFling(state, density) },
+                        flingBehavior =
+                            remember(state, density, glass.style) {
+                                PageFling(state, density, glass.style)
+                            },
                     )
             ) {
                 Box(
