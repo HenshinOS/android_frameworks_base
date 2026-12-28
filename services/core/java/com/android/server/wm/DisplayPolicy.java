@@ -642,6 +642,10 @@ public class DisplayPolicy {
                     gesturesPointerEventCallbacks);
             displayContent.registerPointerEventListener(mSystemGestures);
         }
+        if (displayContent.isDefaultDisplay) {
+            displayContent.registerPointerEventListener(
+                    new HenshinThreeFingerScreenshotListener(mUiContext, mHandler, displayContent));
+        }
         mAppTransitionListener = new WindowManagerInternal.AppTransitionListener(displayId) {
 
             private Runnable mAppTransitionPending = () -> {

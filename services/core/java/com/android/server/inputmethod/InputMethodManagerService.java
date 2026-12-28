@@ -2952,7 +2952,10 @@ public final class InputMethodManagerService implements IInputMethodManagerImpl.
         final int curDisplayId = userData.mBindingController.getCurDisplayId();
         final boolean hasNavigationBar = mWindowManagerInternal
                 .hasNavigationBar(curDisplayId != INVALID_DISPLAY ? curDisplayId : DEFAULT_DISPLAY);
-        final boolean imeDrawsImeNavBar = userData.mImeDrawsNavBar.get() && hasNavigationBar;
+        final boolean hideImeSpace = Settings.Secure.getIntForUser(
+                mContext.getContentResolver(), "henshin_hide_ime_space", 0, userId) == 1;
+        final boolean imeDrawsImeNavBar =
+                !hideImeSpace && userData.mImeDrawsNavBar.get() && hasNavigationBar;
         final boolean showImeSwitcherButton = shouldShowImeSwitcherButtonLocked(userId);
         final boolean isImeSwitcherButtonInNavbarEnabled =
                 !Flags.imeSwitcherButtonInNavbarSetting() || InputMethodSettingsRepository.get(

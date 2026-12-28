@@ -86,6 +86,7 @@ class InsetsPolicy {
     private final DisplayContent mDisplayContent;
     @NonNull
     private final DisplayPolicy mPolicy;
+    private volatile boolean mHenshinHideImeSpace;
 
     /** Used to show system bars transiently. This won't affect the layout. */
     @NonNull
@@ -163,6 +164,25 @@ class InsetsPolicy {
         mStateController = stateController;
         mDisplayContent = displayContent;
         mPolicy = displayContent.getDisplayPolicy();
+        final android.content.Context ctx = mDisplayContent.mWmService.mContext;
+        final android.content.ContentResolver cr = ctx.getContentResolver();
+        mHenshinHideImeSpace = android.provider.Settings.Secure.getIntForUser(
+                cr, "henshin_hide_ime_space", 0, android.os.UserHandle.USER_CURRENT) == 1;
+        cr.registerContentObserver(
+                android.provider.Settings.Secure.getUriFor("henshin_hide_ime_space"),
+                false,
+                new android.database.ContentObserver(com.android.server.UiThread.getHandler()) {
+                    @Override
+                    public void onChange(boolean selfChange) {
+                        mHenshinHideImeSpace = android.provider.Settings.Secure.getIntForUser(
+                                cr, "henshin_hide_ime_space", 0,
+                                android.os.UserHandle.USER_CURRENT) == 1;
+                        synchronized (mDisplayContent.mWmService.mGlobalLock) {
+                            mStateController.notifyInsetsChanged();
+                        }
+                    }
+                },
+                android.os.UserHandle.USER_ALL);
         final Resources r = mPolicy.getContext().getResources();
         mHideNavBarForKeyboard = r.getBoolean(R.bool.config_hideNavBarForKeyboard);
         mShowingTransientControlTarget = new ControlTarget(
@@ -405,6 +425,13 @@ class InsetsPolicy {
         if (attrs.type == TYPE_INPUT_METHOD) {
             state = new InsetsState(state);
             state.removeSource(ID_IME);
+            if (mHenshinHideImeSpace) {
+                for (int i = state.sourceSize() - 1; i >= 0; i--) {
+                    if (state.sourceAt(i).getType() == WindowInsets.Type.navigationBars()) {
+                        state.removeSourceAt(i);
+                    }
+                }
+            }
         } else if (attrs.providedInsets != null) {
             for (InsetsFrameProvider provider : attrs.providedInsets) {
                 if ((provider.getType() & WindowInsets.Type.systemBars()) == 0) {
