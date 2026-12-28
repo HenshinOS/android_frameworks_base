@@ -14,34 +14,34 @@ import org.junit.Test
 class StatusBarIconsTest {
     @Test
     fun fourBarCellular_levelsFillFourBars() {
-        assertEquals(0, IosCellularSpec.fromPackedState(packed(0, 4)).filledBars)
-        assertEquals(1, IosCellularSpec.fromPackedState(packed(1, 4)).filledBars)
-        assertEquals(2, IosCellularSpec.fromPackedState(packed(2, 4)).filledBars)
-        assertEquals(3, IosCellularSpec.fromPackedState(packed(3, 4)).filledBars)
-        assertEquals(4, IosCellularSpec.fromPackedState(packed(4, 4)).filledBars)
+        assertEquals(0, HenshinCellularSpec.fromPackedState(packed(0, 4)).filledBars)
+        assertEquals(1, HenshinCellularSpec.fromPackedState(packed(1, 4)).filledBars)
+        assertEquals(2, HenshinCellularSpec.fromPackedState(packed(2, 4)).filledBars)
+        assertEquals(3, HenshinCellularSpec.fromPackedState(packed(3, 4)).filledBars)
+        assertEquals(4, HenshinCellularSpec.fromPackedState(packed(4, 4)).filledBars)
     }
 
     @Test
     fun fiveLevelCellular_spreadsOverFourBars() {
-        assertEquals(0, IosCellularSpec.fromPackedState(packed(0, 5)).filledBars)
-        assertEquals(1, IosCellularSpec.fromPackedState(packed(1, 5)).filledBars)
-        assertEquals(2, IosCellularSpec.fromPackedState(packed(2, 5)).filledBars)
-        assertEquals(3, IosCellularSpec.fromPackedState(packed(3, 5)).filledBars)
-        assertEquals(4, IosCellularSpec.fromPackedState(packed(4, 5)).filledBars)
-        assertEquals(4, IosCellularSpec.fromPackedState(packed(5, 5)).filledBars)
+        assertEquals(0, HenshinCellularSpec.fromPackedState(packed(0, 5)).filledBars)
+        assertEquals(1, HenshinCellularSpec.fromPackedState(packed(1, 5)).filledBars)
+        assertEquals(2, HenshinCellularSpec.fromPackedState(packed(2, 5)).filledBars)
+        assertEquals(3, HenshinCellularSpec.fromPackedState(packed(3, 5)).filledBars)
+        assertEquals(4, HenshinCellularSpec.fromPackedState(packed(4, 5)).filledBars)
+        assertEquals(4, HenshinCellularSpec.fromPackedState(packed(5, 5)).filledBars)
     }
 
     @Test
     fun outOfRangeLevels_areClampedToFourBars() {
-        assertEquals(4, IosCellularSpec.fromPackedState(packed(9, 4)).filledBars)
-        assertEquals(0, IosCellularSpec.fromPackedState(packed(-2, 4)).filledBars)
+        assertEquals(4, HenshinCellularSpec.fromPackedState(packed(9, 4)).filledBars)
+        assertEquals(0, HenshinCellularSpec.fromPackedState(packed(-2, 4)).filledBars)
     }
 
     @Test
     fun aCarrierChange_showsNoFilledBars() {
         val state = packed(4, 4) or (3 shl 16)
 
-        val spec = IosCellularSpec.fromPackedState(state)
+        val spec = HenshinCellularSpec.fromPackedState(state)
 
         assertEquals(0, spec.filledBars)
         assertTrue(spec.carrierChange)
@@ -49,33 +49,33 @@ class StatusBarIconsTest {
 
     @Test
     fun wifiFullIcon_keepsItsLevelFromTheIconTable() {
-        val icons = IosWifiIcons(
+        val icons = HenshinWifiIcons(
             fullIcons = intArrayOf(10, 11, 12, 12, 13),
             noInternetIcons = intArrayOf(20, 21, 22, 22, 23),
         )
 
-        assertEquals(IosWifiSpec(level = 0, noInternet = false), icons.specFor(10))
-        assertEquals(IosWifiSpec(level = 1, noInternet = false), icons.specFor(11))
-        assertEquals(IosWifiSpec(level = 2, noInternet = false), icons.specFor(12))
-        assertEquals(IosWifiSpec(level = 4, noInternet = false), icons.specFor(13))
+        assertEquals(HenshinWifiSpec(level = 0, noInternet = false), icons.specFor(10))
+        assertEquals(HenshinWifiSpec(level = 1, noInternet = false), icons.specFor(11))
+        assertEquals(HenshinWifiSpec(level = 2, noInternet = false), icons.specFor(12))
+        assertEquals(HenshinWifiSpec(level = 4, noInternet = false), icons.specFor(13))
     }
 
     @Test
     fun wifiErrorIcon_isMarkedAsHavingNoInternet() {
-        val icons = IosWifiIcons(
+        val icons = HenshinWifiIcons(
             fullIcons = intArrayOf(10, 11, 12, 12, 13),
             noInternetIcons = intArrayOf(20, 21, 22, 22, 23),
         )
 
         val spec = icons.specFor(23)
 
-        assertEquals(IosWifiSpec(level = 4, noInternet = true), spec)
+        assertEquals(HenshinWifiSpec(level = 4, noInternet = true), spec)
         assertTrue(spec!!.noInternet)
     }
 
     @Test
     fun anUnknownWifiIcon_isLeftToTheStockIcon() {
-        val icons = IosWifiIcons(
+        val icons = HenshinWifiIcons(
             fullIcons = intArrayOf(10, 11, 12, 12, 13),
             noInternetIcons = intArrayOf(20, 21, 22, 22, 23),
         )
@@ -85,37 +85,37 @@ class StatusBarIconsTest {
 
     @Test
     fun wifiActiveElements_followTheLevelClampedToFour() {
-        assertEquals(0, IosWifiSpec(level = 0).activeElements)
-        assertEquals(2, IosWifiSpec(level = 2).activeElements)
-        assertEquals(4, IosWifiSpec(level = 4).activeElements)
-        assertEquals(4, IosWifiSpec(level = 9).activeElements)
-        assertEquals(0, IosWifiSpec(level = -1).activeElements)
+        assertEquals(0, HenshinWifiSpec(level = 0).activeElements)
+        assertEquals(2, HenshinWifiSpec(level = 2).activeElements)
+        assertEquals(4, HenshinWifiSpec(level = 4).activeElements)
+        assertEquals(4, HenshinWifiSpec(level = 9).activeElements)
+        assertEquals(0, HenshinWifiSpec(level = -1).activeElements)
     }
 
     @Test
-    fun iosBatteryGlyphs_fitInsideTheBatteryBody() {
-        val heightLimited = iosBatteryGlyphScale(glyphHeight = 9.01f, totalWidth = 6.31f)
+    fun henshinBatteryGlyphs_fitInsideTheBatteryBody() {
+        val heightLimited = henshinBatteryGlyphScale(glyphHeight = 9.01f, totalWidth = 6.31f)
         val widthLimited =
-            iosBatteryGlyphScale(
+            henshinBatteryGlyphScale(
                 glyphHeight = 9.01f,
                 totalWidth = 26.26f,
-                maxWidth = iosBatteryBodyWidth(true) - IOS_BATTERY_HORIZONTAL_MARGIN * 2f,
+                maxWidth = henshinBatteryBodyWidth(true) - HENSHIN_BATTERY_HORIZONTAL_MARGIN * 2f,
             )
-        val small = iosBatteryGlyphScale(glyphHeight = 4f, totalWidth = 6f)
+        val small = henshinBatteryGlyphScale(glyphHeight = 4f, totalWidth = 6f)
 
-        assertTrue(heightLimited * 9.01f <= IOS_BATTERY_MAX_GLYPH_HEIGHT + 0.01f)
+        assertTrue(heightLimited * 9.01f <= HENSHIN_BATTERY_MAX_GLYPH_HEIGHT + 0.01f)
         assertTrue(
             widthLimited * 26.26f <=
-                iosBatteryBodyWidth(true) - IOS_BATTERY_HORIZONTAL_MARGIN * 2f + 0.01f
+                henshinBatteryBodyWidth(true) - HENSHIN_BATTERY_HORIZONTAL_MARGIN * 2f + 0.01f
         )
         assertTrue(widthLimited < heightLimited)
         assertEquals(1f, small, 0.0001f)
     }
 
     @Test
-    fun iosBatteryBody_widensOnlyForThreeDigitsWithAttribution() {
-        assertTrue(iosBatteryBodyWidth(true) > iosBatteryBodyWidth(false))
-        assertTrue(iosBatteryTotalWidth(true) > iosBatteryTotalWidth(false))
+    fun henshinBatteryBody_widensOnlyForThreeDigitsWithAttribution() {
+        assertTrue(henshinBatteryBodyWidth(true) > henshinBatteryBodyWidth(false))
+        assertTrue(henshinBatteryTotalWidth(true) > henshinBatteryTotalWidth(false))
     }
 
     @Test
@@ -126,9 +126,9 @@ class StatusBarIconsTest {
     }
 
     @Test
-    fun allNetworkTypes_mapToExpectedIosLabels() {
+    fun allNetworkTypes_mapToExpectedHenshinLabels() {
         val labels =
-            IosNetworkTypeLabels(
+            HenshinNetworkTypeLabels(
                 twoGIcons = intArrayOf(10, 11),
                 threeGIcons = intArrayOf(20, 21),
                 lteIcons = intArrayOf(100, 101),
@@ -150,17 +150,17 @@ class StatusBarIconsTest {
     }
 
     @Test
-    fun iosShowsSos_onlyWhenNoBarsAndExclamationWithoutDataOrCarrierChange() {
-        val noService = IosCellularSpec(filledBars = 0, showExclamationMark = true)
-        val noQuotaWithBars = IosCellularSpec(filledBars = 3, showExclamationMark = true)
-        val carrierChange = IosCellularSpec(filledBars = 0, carrierChange = true)
-        val zeroBarsInService = IosCellularSpec(filledBars = 0, showExclamationMark = false)
+    fun henshinShowsSos_onlyWhenNoBarsAndExclamationWithoutDataOrCarrierChange() {
+        val noService = HenshinCellularSpec(filledBars = 0, showExclamationMark = true)
+        val noQuotaWithBars = HenshinCellularSpec(filledBars = 3, showExclamationMark = true)
+        val carrierChange = HenshinCellularSpec(filledBars = 0, carrierChange = true)
+        val zeroBarsInService = HenshinCellularSpec(filledBars = 0, showExclamationMark = false)
 
-        assertTrue(iosShouldShowSosForSignal(noService, hasNetworkType = false))
-        assertFalse(iosShouldShowSosForSignal(noService, hasNetworkType = true))
-        assertFalse(iosShouldShowSosForSignal(noQuotaWithBars, hasNetworkType = false))
-        assertFalse(iosShouldShowSosForSignal(carrierChange, hasNetworkType = false))
-        assertFalse(iosShouldShowSosForSignal(zeroBarsInService, hasNetworkType = false))
+        assertTrue(henshinShouldShowSosForSignal(noService, hasNetworkType = false))
+        assertFalse(henshinShouldShowSosForSignal(noService, hasNetworkType = true))
+        assertFalse(henshinShouldShowSosForSignal(noQuotaWithBars, hasNetworkType = false))
+        assertFalse(henshinShouldShowSosForSignal(carrierChange, hasNetworkType = false))
+        assertFalse(henshinShouldShowSosForSignal(zeroBarsInService, hasNetworkType = false))
     }
 
     @Test

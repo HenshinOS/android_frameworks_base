@@ -25,7 +25,7 @@ data class StatusBarTuning(
     val systemIconSpacingDp: Int = 0,
     /** Extra spacing between notification icons, in dp. */
     val notifIconSpacingDp: Int = 0,
-    /** Unified status+battery cluster mode (0=Off, 1=IosRing, 2=HenshinHalo, 3=DuoPill). */
+    /** Unified status+battery cluster mode (0=Off, 1=OrbitalRing, 2=HenshinHalo, 3=DuoPill). */
     val unifiedClusterMode: UnifiedClusterMode = UnifiedClusterMode.Off,
 ) {
     fun clamped(): StatusBarTuning =

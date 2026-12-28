@@ -57,7 +57,7 @@ import kotlin.math.sin
 
 /**
  * Renders the unified status+battery cluster in one of three user-selectable shapes:
- * - [UnifiedClusterMode.IosRing] (A): crisp monochrome 240° arc + center Wi-Fi/label + 4 dots.
+ * - [UnifiedClusterMode.OrbitalRing] (A): crisp monochrome 240° arc + center Wi-Fi/label + 4 dots.
  * - [UnifiedClusterMode.HenshinHalo] (B): glass disc + emerald-to-cyan arc + glowing 4 dots.
  * - [UnifiedClusterMode.DuoPill] (C): horizontal glass capsule with Wi-Fi/label, 4 dots, and ring %.
  *
@@ -139,7 +139,7 @@ fun UnifiedStatusCluster(
             contentDescription = contentDesc,
         ) {
             when (mode) {
-                UnifiedClusterMode.IosRing ->
+                UnifiedClusterMode.OrbitalRing ->
                     drawUnifiedOrb(
                         isHalo = false,
                         isDark = isDark,

@@ -42,11 +42,12 @@ import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.unit.dp
+import com.android.systemui.henshin.statusbar.CLASSIC_BATTERY_HEIGHT
 import com.android.systemui.henshin.statusbar.HENSHIN_BATTERY_HEIGHT
-import com.android.systemui.henshin.statusbar.IOS_BATTERY_HEIGHT
+import com.android.systemui.henshin.statusbar.HENSHIN_BATTERY_HEIGHT
 import com.android.systemui.henshin.statusbar.StatusBarLook
 import com.android.systemui.henshin.statusbar.henshinBatteryWidth
-import com.android.systemui.henshin.statusbar.iosBatteryTotalWidth
+import com.android.systemui.henshin.statusbar.henshinBatteryTotalWidth
 import com.android.systemui.statusbar.phone.domain.interactor.IsAreaDark
 import com.android.systemui.statusbar.pipeline.battery.data.repository.BatteryRepository
 import com.android.systemui.statusbar.pipeline.battery.shared.ui.BatteryColors
@@ -112,12 +113,12 @@ fun BatteryWithPercent(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (look.batteryPercentInside) {
-            val iosHeight = batteryHeight * (IOS_BATTERY_HEIGHT / 13f)
+            val iosHeight = batteryHeight * (CLASSIC_BATTERY_HEIGHT / 13f)
             val hasThreeDigitsAndAttr =
                 (viewModel.level ?: 0) >= 100 && viewModel.attribution != null
             val iosWidth =
-                iosHeight * (iosBatteryTotalWidth(hasThreeDigitsAndAttr) / IOS_BATTERY_HEIGHT)
-            IosBattery(
+                iosHeight * (henshinBatteryTotalWidth(hasThreeDigitsAndAttr) / CLASSIC_BATTERY_HEIGHT)
+            ClassicBattery(
                 viewModel = viewModel,
                 isDarkProvider = isDarkProvider,
                 modifier = Modifier.height(iosHeight).width(iosWidth),

@@ -101,7 +101,7 @@ object HenshinVolteState {
  * Maps the stock network type resources that iOS shows as short labels ("2G", "3G", "4G", "4G+",
  * "5G", "5G+"). Anything not listed keeps the stock icon.
  */
-class IosNetworkTypeLabels(
+class HenshinNetworkTypeLabels(
     private val lteIcons: IntArray,
     private val ltePlusIcons: IntArray = IntArray(0),
     private val twoGIcons: IntArray = IntArray(0),
@@ -125,8 +125,8 @@ class IosNetworkTypeLabels(
  * Returns true when iOS should replace the cellular signal bars with "SOS": the SIM has no
  * usable service/bars, is not in carrier-change animation, and has no data network label.
  */
-fun iosShouldShowSosForSignal(
-    spec: IosCellularSpec,
+fun henshinShouldShowSosForSignal(
+    spec: HenshinCellularSpec,
     hasNetworkType: Boolean,
 ): Boolean =
     spec.filledBars == 0 && spec.showExclamationMark && !spec.carrierChange && !hasNetworkType
@@ -150,15 +150,15 @@ fun <T> mobileGroupOrderForStyle(
     return withoutNetworkType
 }
 
-/** Virtual coordinate constants shared by [IosBattery] and its layout container. */
-const val IOS_BATTERY_HEIGHT = 12.5f
-const val IOS_BATTERY_NUB_GAP = 0.9f
-const val IOS_BATTERY_NUB_WIDTH = 1.5f
-const val IOS_BATTERY_CORNER_RADIUS = 3.8f
-const val IOS_BATTERY_INTER_GLYPH_PAD = 0.45f
-const val IOS_BATTERY_ATTR_SCALE = 0.86f
-const val IOS_BATTERY_MAX_GLYPH_HEIGHT = 7.6f
-const val IOS_BATTERY_HORIZONTAL_MARGIN = 1.6f
+/** Virtual coordinate constants shared by [ClassicBattery] and its layout container. */
+const val CLASSIC_BATTERY_HEIGHT = 12.5f
+const val HENSHIN_BATTERY_NUB_GAP = 0.9f
+const val HENSHIN_BATTERY_NUB_WIDTH = 1.5f
+const val CLASSIC_BATTERY_CORNER_RADIUS = 3.8f
+const val HENSHIN_BATTERY_INTER_GLYPH_PAD = 0.45f
+const val HENSHIN_BATTERY_ATTR_SCALE = 0.86f
+const val HENSHIN_BATTERY_MAX_GLYPH_HEIGHT = 7.6f
+const val HENSHIN_BATTERY_HORIZONTAL_MARGIN = 1.6f
 
 /** Virtual coordinate constants shared by HenshinOS's tipless Liquid Capsule battery (B3). */
 const val HENSHIN_BATTERY_HEIGHT = 12.2f
@@ -188,22 +188,22 @@ fun henshinCellularVirtualWidth(label: String): Float =
     henshinCellularBarsLeft(label) + 15.8f
 
 /** Body width in virtual units; widens slightly for three digits paired with an attribution glyph. */
-fun iosBatteryBodyWidth(hasThreeDigitsAndAttribution: Boolean): Float =
+fun henshinBatteryBodyWidth(hasThreeDigitsAndAttribution: Boolean): Float =
     if (hasThreeDigitsAndAttribution) 24.5f else 22.5f
 
 /** Full capsule width (body + gap + nub) in virtual units. */
-fun iosBatteryTotalWidth(hasThreeDigitsAndAttribution: Boolean): Float =
-    iosBatteryBodyWidth(hasThreeDigitsAndAttribution) + IOS_BATTERY_NUB_GAP + IOS_BATTERY_NUB_WIDTH
+fun henshinBatteryTotalWidth(hasThreeDigitsAndAttribution: Boolean): Float =
+    henshinBatteryBodyWidth(hasThreeDigitsAndAttribution) + HENSHIN_BATTERY_NUB_GAP + HENSHIN_BATTERY_NUB_WIDTH
 
 /**
  * How much the percent (and optional charging/power-save glyph) has to shrink so it fits cleanly
  * inside the iOS battery capsule.
  */
-fun iosBatteryGlyphScale(
+fun henshinBatteryGlyphScale(
     glyphHeight: Float,
     totalWidth: Float,
-    maxHeight: Float = IOS_BATTERY_MAX_GLYPH_HEIGHT,
-    maxWidth: Float = iosBatteryBodyWidth(false) - IOS_BATTERY_HORIZONTAL_MARGIN * 2f,
+    maxHeight: Float = HENSHIN_BATTERY_MAX_GLYPH_HEIGHT,
+    maxWidth: Float = henshinBatteryBodyWidth(false) - HENSHIN_BATTERY_HORIZONTAL_MARGIN * 2f,
 ): Float {
     if (glyphHeight <= 0f || totalWidth <= 0f) return 1f
     return minOf(1f, maxHeight / glyphHeight, maxWidth / totalWidth)
@@ -226,7 +226,7 @@ fun mobileTypeMarginsForStyle(
     }
 
 /** How a packed [com.android.settingslib.graph.SignalDrawable] state becomes four iOS bars. */
-data class IosCellularSpec(
+data class HenshinCellularSpec(
     val filledBars: Int,
     val carrierChange: Boolean = false,
     val showExclamationMark: Boolean = false,
@@ -239,7 +239,7 @@ data class IosCellularSpec(
         private const val STATE_CUT = 2
         private const val STATE_CARRIER_CHANGE = 3
 
-        fun fromPackedState(packedState: Int): IosCellularSpec {
+        fun fromPackedState(packedState: Int): HenshinCellularSpec {
             // Levels are packed in one byte. Treat the byte as signed so invalid negative levels
             // stay empty instead of wrapping around to a full signal.
             val level = (packedState and LEVEL_MASK).toByte().toInt()
@@ -247,7 +247,7 @@ data class IosCellularSpec(
             val state = (packedState ushr STATE_SHIFT) and LEVEL_MASK
 
             if (state == STATE_CARRIER_CHANGE) {
-                return IosCellularSpec(filledBars = 0, carrierChange = true)
+                return HenshinCellularSpec(filledBars = 0, carrierChange = true)
             }
 
             val filledBars =
@@ -259,7 +259,7 @@ data class IosCellularSpec(
                         .coerceIn(0, BAR_COUNT)
                 }
 
-            return IosCellularSpec(
+            return HenshinCellularSpec(
                 filledBars = filledBars,
                 showExclamationMark = state == STATE_CUT,
             )
@@ -268,7 +268,7 @@ data class IosCellularSpec(
 }
 
 /** Which elements of the iOS Wi-Fi glyph should be lit. */
-data class IosWifiSpec(val level: Int, val noInternet: Boolean = false) {
+data class HenshinWifiSpec(val level: Int, val noInternet: Boolean = false) {
     /** The dot plus the three arcs, ordered from the dot outwards. */
     val activeElements: Int
         get() = level.coerceIn(0, 4)
@@ -279,19 +279,19 @@ data class IosWifiSpec(val level: Int, val noInternet: Boolean = false) {
  * Wi-Fi level. Resources that are not part of those tables (hotspot, ethernet, ...) keep the stock
  * glyph.
  */
-class IosWifiIcons(
+class HenshinWifiIcons(
     private val fullIcons: IntArray,
     private val noInternetIcons: IntArray,
 ) {
-    fun specFor(@DrawableRes res: Int): IosWifiSpec? {
+    fun specFor(@DrawableRes res: Int): HenshinWifiSpec? {
         val fullIndex = fullIcons.indexOf(res)
         if (fullIndex >= 0) {
-            return IosWifiSpec(level = fullIndex.coerceIn(0, 4), noInternet = false)
+            return HenshinWifiSpec(level = fullIndex.coerceIn(0, 4), noInternet = false)
         }
 
         val noInternetIndex = noInternetIcons.indexOf(res)
         if (noInternetIndex >= 0) {
-            return IosWifiSpec(level = noInternetIndex.coerceIn(0, 4), noInternet = true)
+            return HenshinWifiSpec(level = noInternetIndex.coerceIn(0, 4), noInternet = true)
         }
 
         return null

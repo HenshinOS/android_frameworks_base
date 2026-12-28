@@ -14,7 +14,7 @@ enum class UnifiedClusterMode(val value: Int) {
     /** Classic separated Wi-Fi, cellular, and battery indicators. */
     Off(0),
     /** A. iOS Unified Ring: monochrome precision arc + center glyph + 4 curved dots. */
-    IosRing(1),
+    OrbitalRing(1),
     /** B. HenshinOS Fluid Halo: glass disc bed + emerald-to-cyan arc + glowing curved dots. */
     HenshinHalo(2),
     /** C. Unified Duo Pill: horizontal glass capsule with Wi-Fi/label, 4 dots, and ring %. */

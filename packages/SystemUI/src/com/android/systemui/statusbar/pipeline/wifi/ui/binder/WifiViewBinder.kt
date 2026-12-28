@@ -29,8 +29,8 @@ import com.android.systemui.common.ui.binder.IconViewBinder
 import com.android.systemui.henshin.statusbar.HenshinStatusBarStyle
 import com.android.systemui.henshin.statusbar.HenshinUnifiedStatusState
 import com.android.systemui.henshin.statusbar.HenshinWifiDrawable
-import com.android.systemui.henshin.statusbar.IosWifiDrawable
-import com.android.systemui.henshin.statusbar.IosWifiIcons
+import com.android.systemui.henshin.statusbar.ClassicWifiDrawable
+import com.android.systemui.henshin.statusbar.HenshinWifiIcons
 import com.android.systemui.henshin.statusbar.StatusBarStyle
 import com.android.systemui.lifecycle.repeatWhenAttached
 import com.android.systemui.res.R
@@ -78,8 +78,8 @@ object WifiViewBinder {
         val iconTint: MutableStateFlow<Int> = MutableStateFlow(viewModel.defaultColor)
         val decorTint: MutableStateFlow<Int> = MutableStateFlow(viewModel.defaultColor)
         val iosWifiIcons =
-            IosWifiIcons(WifiIcons.WIFI_FULL_ICONS, WifiIcons.WIFI_NO_INTERNET_ICONS)
-        val iosWifiDrawable by lazy(LazyThreadSafetyMode.NONE) { IosWifiDrawable(view.context) }
+            HenshinWifiIcons(WifiIcons.WIFI_FULL_ICONS, WifiIcons.WIFI_NO_INTERNET_ICONS)
+        val classicWifiDrawable by lazy(LazyThreadSafetyMode.NONE) { ClassicWifiDrawable(view.context) }
         val henshinWifiDrawable by lazy(LazyThreadSafetyMode.NONE) {
             HenshinWifiDrawable(view.context)
         }
@@ -130,8 +130,8 @@ object WifiViewBinder {
                                     wifiIcon.icon.contentDescription,
                                     iconView,
                                 )
-                                iosWifiDrawable.setSpec(customSpec)
-                                iconView.setImageDrawable(iosWifiDrawable)
+                                classicWifiDrawable.setSpec(customSpec)
+                                iconView.setImageDrawable(classicWifiDrawable)
                             } else if (customSpec != null && style == StatusBarStyle.Henshin) {
                                 ContentDescriptionViewBinder.bind(
                                     wifiIcon.icon.contentDescription,

@@ -32,12 +32,12 @@ import com.android.systemui.common.ui.binder.IconViewBinder
 import com.android.systemui.henshin.statusbar.HenshinCellularDrawable
 import com.android.systemui.henshin.statusbar.HenshinStatusBarStyle
 import com.android.systemui.henshin.statusbar.HenshinUnifiedStatusState
-import com.android.systemui.henshin.statusbar.IosCellularDrawable
-import com.android.systemui.henshin.statusbar.IosCellularSpec
-import com.android.systemui.henshin.statusbar.IosNetworkTypeDrawable
+import com.android.systemui.henshin.statusbar.ClassicCellularDrawable
+import com.android.systemui.henshin.statusbar.HenshinCellularSpec
+import com.android.systemui.henshin.statusbar.HenshinNetworkTypeDrawable
 import com.android.systemui.henshin.statusbar.StatusBarStyle
 import com.android.systemui.henshin.statusbar.UnifiedCellState
-import com.android.systemui.henshin.statusbar.iosShouldShowSosForSignal
+import com.android.systemui.henshin.statusbar.henshinShouldShowSosForSignal
 import com.android.systemui.kairos.BuildScope
 import com.android.systemui.kairos.BuildSpec
 import com.android.systemui.kairos.KairosNetwork
@@ -176,9 +176,9 @@ object MobileIconBinderKairos {
                 )
                 .toInt()
         val henshinCellularDrawable = HenshinCellularDrawable(view.context)
-        val iosCellularDrawable = IosCellularDrawable(view.context)
-        val iosNetworkTypeDrawable = IosNetworkTypeDrawable(view.context)
-        val iosSosDrawable = IosNetworkTypeDrawable(view.context).apply { setLabel("SOS") }
+        val classicCellularDrawable = ClassicCellularDrawable(view.context)
+        val henshinNetworkTypeDrawable = HenshinNetworkTypeDrawable(view.context)
+        val henshinSosDrawable = HenshinNetworkTypeDrawable(view.context).apply { setLabel("SOS") }
         val styleState =
             HenshinStatusBarStyle.style.toState(
                 nameTag { "MobileIconBinderKairos.style" }
@@ -268,7 +268,7 @@ object MobileIconBinderKairos {
                     if (newIcon is SignalIconModel.CellularTypeIconModel) {
                         val packedSignalDrawableState = newIcon.toSignalDrawableState()
                         val unifiedSpec =
-                            IosCellularSpec.fromPackedState(packedSignalDrawableState)
+                            HenshinCellularSpec.fromPackedState(packedSignalDrawableState)
                         val unifiedLabel =
                             dataTypeId?.let { iosNetworkTypeLabels.labelFor(it.resId) } ?: ""
                         HenshinUnifiedStatusState.updateCell(
@@ -276,7 +276,7 @@ object MobileIconBinderKairos {
                                 subId = viewModel.subscriptionId,
                                 filledBars = unifiedSpec.filledBars,
                                 networkLabel = unifiedLabel,
-                                isSos = iosShouldShowSosForSignal(unifiedSpec, hasNetworkType),
+                                isSos = henshinShouldShowSosForSignal(unifiedSpec, hasNetworkType),
                                 carrierChange = unifiedSpec.carrierChange,
                             )
                         )
@@ -289,23 +289,23 @@ object MobileIconBinderKairos {
                         )
                         if (style == StatusBarStyle.Ios) {
                             mobileDrawable.level = packedSignalDrawableState
-                            val spec = IosCellularSpec.fromPackedState(packedSignalDrawableState)
-                            if (iosShouldShowSosForSignal(spec, hasNetworkType)) {
-                                drawableSwitched = iconView.drawable !== iosSosDrawable
-                                iconView.setImageDrawable(iosSosDrawable)
+                            val spec = HenshinCellularSpec.fromPackedState(packedSignalDrawableState)
+                            if (henshinShouldShowSosForSignal(spec, hasNetworkType)) {
+                                drawableSwitched = iconView.drawable !== henshinSosDrawable
+                                iconView.setImageDrawable(henshinSosDrawable)
                             } else {
-                                drawableSwitched = iconView.drawable !== iosCellularDrawable
-                                iosCellularDrawable.setSpec(spec)
-                                iconView.setImageDrawable(iosCellularDrawable)
+                                drawableSwitched = iconView.drawable !== classicCellularDrawable
+                                classicCellularDrawable.setSpec(spec)
+                                iconView.setImageDrawable(classicCellularDrawable)
                             }
                         } else if (style == StatusBarStyle.Henshin) {
                             mobileDrawable.level = packedSignalDrawableState
-                            val spec = IosCellularSpec.fromPackedState(packedSignalDrawableState)
+                            val spec = HenshinCellularSpec.fromPackedState(packedSignalDrawableState)
                             val tuckedLabel =
                                 dataTypeId?.let { iosNetworkTypeLabels.labelFor(it.resId) } ?: ""
-                            if (iosShouldShowSosForSignal(spec, hasNetworkType)) {
-                                drawableSwitched = iconView.drawable !== iosSosDrawable
-                                iconView.setImageDrawable(iosSosDrawable)
+                            if (henshinShouldShowSosForSignal(spec, hasNetworkType)) {
+                                drawableSwitched = iconView.drawable !== henshinSosDrawable
+                                iconView.setImageDrawable(henshinSosDrawable)
                             } else {
                                 val widthChanged = henshinCellularDrawable.setLabel(tuckedLabel)
                                 drawableSwitched =
@@ -371,7 +371,7 @@ object MobileIconBinderKairos {
                         networkTypeView,
                         dataTypeId,
                         style,
-                        iosNetworkTypeDrawable,
+                        henshinNetworkTypeDrawable,
                     )
                     val tuckedInHenshin =
                         style == StatusBarStyle.Henshin &&

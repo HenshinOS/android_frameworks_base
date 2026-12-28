@@ -100,8 +100,8 @@ import com.android.systemui.henshin.statusbar.HenshinNoSimState
 import com.android.systemui.henshin.statusbar.HenshinUnifiedStatusState
 import com.android.systemui.henshin.statusbar.HenshinVolteDrawable
 import com.android.systemui.henshin.statusbar.HenshinVolteState
-import com.android.systemui.henshin.statusbar.IosNetworkTypeDrawable
-import com.android.systemui.henshin.statusbar.IosVolteDrawable
+import com.android.systemui.henshin.statusbar.HenshinNetworkTypeDrawable
+import com.android.systemui.henshin.statusbar.ClassicVolteDrawable
 import com.android.systemui.henshin.statusbar.StatusBarLook
 import com.android.systemui.henshin.statusbar.StatusBarStyle
 import com.android.systemui.henshin.statusbar.StatusBarTuning
@@ -763,7 +763,7 @@ private fun addBatteryComposable(
                                 scaleType = ImageView.ScaleType.FIT_CENTER
                                 adjustViewBounds = true
                                 setImageDrawable(
-                                    IosNetworkTypeDrawable(ctx).apply { setLabel("SOS") }
+                                    HenshinNetworkTypeDrawable(ctx).apply { setLabel("SOS") }
                                 )
                                 imageTintList = ColorStateList.valueOf(tintColor)
                                 contentDescription = "SOS"
@@ -858,7 +858,7 @@ private fun addBatteryComposable(
                                 tag = isHenshin
                                 setImageDrawable(
                                     if (isHenshin) HenshinVolteDrawable(ctx)
-                                    else IosVolteDrawable(ctx)
+                                    else ClassicVolteDrawable(ctx)
                                 )
                                 imageTintList = ColorStateList.valueOf(tintColor)
                                 contentDescription = "VoLTE"
@@ -869,7 +869,7 @@ private fun addBatteryComposable(
                                 imageView.tag = isHenshin
                                 imageView.setImageDrawable(
                                     if (isHenshin) HenshinVolteDrawable(imageView.context)
-                                    else IosVolteDrawable(imageView.context)
+                                    else ClassicVolteDrawable(imageView.context)
                                 )
                                 imageView.requestLayout()
                             }

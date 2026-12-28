@@ -65,20 +65,20 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.fastFirstOrNull
 import com.android.systemui.common.ui.compose.load
 import com.android.systemui.compose.modifiers.sysuiResTag
+import com.android.systemui.henshin.statusbar.CLASSIC_BATTERY_CORNER_RADIUS
+import com.android.systemui.henshin.statusbar.CLASSIC_BATTERY_HEIGHT
 import com.android.systemui.henshin.statusbar.HENSHIN_BATTERY_CORNER_RADIUS
 import com.android.systemui.henshin.statusbar.HENSHIN_BATTERY_HEIGHT
-import com.android.systemui.henshin.statusbar.IOS_BATTERY_ATTR_SCALE
-import com.android.systemui.henshin.statusbar.IOS_BATTERY_CORNER_RADIUS
-import com.android.systemui.henshin.statusbar.IOS_BATTERY_HEIGHT
-import com.android.systemui.henshin.statusbar.IOS_BATTERY_HORIZONTAL_MARGIN
-import com.android.systemui.henshin.statusbar.IOS_BATTERY_INTER_GLYPH_PAD
-import com.android.systemui.henshin.statusbar.IOS_BATTERY_NUB_GAP
-import com.android.systemui.henshin.statusbar.IOS_BATTERY_NUB_WIDTH
+import com.android.systemui.henshin.statusbar.HENSHIN_BATTERY_ATTR_SCALE
+import com.android.systemui.henshin.statusbar.HENSHIN_BATTERY_HORIZONTAL_MARGIN
+import com.android.systemui.henshin.statusbar.HENSHIN_BATTERY_INTER_GLYPH_PAD
+import com.android.systemui.henshin.statusbar.HENSHIN_BATTERY_NUB_GAP
+import com.android.systemui.henshin.statusbar.HENSHIN_BATTERY_NUB_WIDTH
 import com.android.systemui.henshin.statusbar.StatusBarLook
 import com.android.systemui.henshin.statusbar.henshinBatteryWidth
-import com.android.systemui.henshin.statusbar.iosBatteryBodyWidth
-import com.android.systemui.henshin.statusbar.iosBatteryGlyphScale
-import com.android.systemui.henshin.statusbar.iosBatteryTotalWidth
+import com.android.systemui.henshin.statusbar.henshinBatteryBodyWidth
+import com.android.systemui.henshin.statusbar.henshinBatteryGlyphScale
+import com.android.systemui.henshin.statusbar.henshinBatteryTotalWidth
 import com.android.systemui.statusbar.phone.domain.interactor.IsAreaDark
 import com.android.systemui.statusbar.pipeline.battery.data.repository.BatteryRepository
 import com.android.systemui.statusbar.pipeline.battery.shared.ui.BatteryColors
@@ -95,7 +95,7 @@ import kotlin.math.roundToInt
  * sits inside the pill, with dual-color clipping so digits stay crisp across the fill edge.
  */
 @Composable
-fun IosBattery(
+fun ClassicBattery(
     viewModel: BatteryViewModel,
     isDarkProvider: () -> IsAreaDark,
     modifier: Modifier = Modifier,
@@ -105,8 +105,8 @@ fun IosBattery(
     val digits = viewModel.level?.glyphRepresentation() ?: emptyList()
     val attribution = viewModel.attribution
     val hasThreeDigitsAndAttr = level >= 100 && attribution != null
-    val bodyW = iosBatteryBodyWidth(hasThreeDigitsAndAttr)
-    val totalW = iosBatteryTotalWidth(hasThreeDigitsAndAttr)
+    val bodyW = henshinBatteryBodyWidth(hasThreeDigitsAndAttr)
+    val totalW = henshinBatteryTotalWidth(hasThreeDigitsAndAttr)
     val bodyPath =
         remember(bodyW) {
             Path().apply {
@@ -115,8 +115,8 @@ fun IosBattery(
                         left = 0f,
                         top = 0f,
                         right = bodyW,
-                        bottom = IOS_BATTERY_HEIGHT,
-                        cornerRadius = CornerRadius(IOS_BATTERY_CORNER_RADIUS),
+                        bottom = CLASSIC_BATTERY_HEIGHT,
+                        cornerRadius = CornerRadius(CLASSIC_BATTERY_CORNER_RADIUS),
                     )
                 )
             }
@@ -173,26 +173,26 @@ fun IosBattery(
             }
 
         val sx = size.width / totalW
-        val sy = size.height / IOS_BATTERY_HEIGHT
+        val sy = size.height / CLASSIC_BATTERY_HEIGHT
 
         val items = buildList {
             for (d in digits) add(d to 1f)
-            if (attribution != null) add(attribution to IOS_BATTERY_ATTR_SCALE)
+            if (attribution != null) add(attribution to HENSHIN_BATTERY_ATTR_SCALE)
         }
         val totalGlyphWidth =
             if (items.isEmpty()) {
                 0f
             } else {
                 items.fold(0f) { acc, (glyph, scaleFactor) ->
-                    acc + glyph.width * scaleFactor + IOS_BATTERY_INTER_GLYPH_PAD
-                } - IOS_BATTERY_INTER_GLYPH_PAD
+                    acc + glyph.width * scaleFactor + HENSHIN_BATTERY_INTER_GLYPH_PAD
+                } - HENSHIN_BATTERY_INTER_GLYPH_PAD
             }
         val maxGlyphHeight = items.maxOfOrNull { (glyph, scaleFactor) -> glyph.height * scaleFactor } ?: 0f
         val gscale =
-            iosBatteryGlyphScale(
+            henshinBatteryGlyphScale(
                 glyphHeight = maxGlyphHeight,
                 totalWidth = totalGlyphWidth,
-                maxWidth = bodyW - IOS_BATTERY_HORIZONTAL_MARGIN * 2f,
+                maxWidth = bodyW - HENSHIN_BATTERY_HORIZONTAL_MARGIN * 2f,
             )
 
         fun androidx.compose.ui.graphics.drawscope.DrawScope.drawGlyphs(color: Color) {
@@ -200,13 +200,13 @@ fun IosBattery(
             var x = bodyW / 2f - (totalGlyphWidth * gscale) / 2f
             for ((glyph, scaleFactor) in items) {
                 val itemScale = gscale * scaleFactor
-                val y = IOS_BATTERY_HEIGHT / 2f - (glyph.height * itemScale) / 2f
+                val y = CLASSIC_BATTERY_HEIGHT / 2f - (glyph.height * itemScale) / 2f
                 translate(left = x, top = y) {
                     scale(itemScale, pivot = Offset.Zero) {
                         drawPath(glyph.path, color = color)
                     }
                 }
-                x += (glyph.width * scaleFactor + IOS_BATTERY_INTER_GLYPH_PAD) * gscale
+                x += (glyph.width * scaleFactor + HENSHIN_BATTERY_INTER_GLYPH_PAD) * gscale
             }
         }
 
@@ -214,9 +214,9 @@ fun IosBattery(
             // Detached rounded terminal nub.
             drawRoundRect(
                 color = nubColor,
-                topLeft = Offset(bodyW + IOS_BATTERY_NUB_GAP, (IOS_BATTERY_HEIGHT - 4.2f) / 2f),
-                size = Size(IOS_BATTERY_NUB_WIDTH, 4.2f),
-                cornerRadius = CornerRadius(IOS_BATTERY_NUB_WIDTH / 2f),
+                topLeft = Offset(bodyW + HENSHIN_BATTERY_NUB_GAP, (CLASSIC_BATTERY_HEIGHT - 4.2f) / 2f),
+                size = Size(HENSHIN_BATTERY_NUB_WIDTH, 4.2f),
+                cornerRadius = CornerRadius(HENSHIN_BATTERY_NUB_WIDTH / 2f),
             )
 
             // Clip inside the capsule so partial charge fills never bleed past the corners.
@@ -224,17 +224,17 @@ fun IosBattery(
                 drawRect(
                     color = trackColor,
                     topLeft = Offset.Zero,
-                    size = Size(bodyW, IOS_BATTERY_HEIGHT),
+                    size = Size(bodyW, CLASSIC_BATTERY_HEIGHT),
                 )
                 drawGlyphs(glyphOnTrack)
 
                 if (level > 0) {
                     val fillRight = bodyW * (level / 100f)
-                    clipRect(left = 0f, top = 0f, right = fillRight, bottom = IOS_BATTERY_HEIGHT) {
+                    clipRect(left = 0f, top = 0f, right = fillRight, bottom = CLASSIC_BATTERY_HEIGHT) {
                         drawRect(
                             color = fillColor,
                             topLeft = Offset.Zero,
-                            size = Size(bodyW, IOS_BATTERY_HEIGHT),
+                            size = Size(bodyW, CLASSIC_BATTERY_HEIGHT),
                         )
                         drawGlyphs(glyphOnFill)
                     }
@@ -343,20 +343,20 @@ fun HenshinLiquidBattery(
 
         val items = buildList {
             for (d in digits) add(d to 1f)
-            if (attribution != null) add(attribution to if (showPercentInside) IOS_BATTERY_ATTR_SCALE else 1.05f)
+            if (attribution != null) add(attribution to if (showPercentInside) HENSHIN_BATTERY_ATTR_SCALE else 1.05f)
         }
         val totalGlyphWidth =
             if (items.isEmpty()) {
                 0f
             } else {
                 items.fold(0f) { acc, (glyph, scaleFactor) ->
-                    acc + glyph.width * scaleFactor + IOS_BATTERY_INTER_GLYPH_PAD
-                } - IOS_BATTERY_INTER_GLYPH_PAD
+                    acc + glyph.width * scaleFactor + HENSHIN_BATTERY_INTER_GLYPH_PAD
+                } - HENSHIN_BATTERY_INTER_GLYPH_PAD
             }
         val maxGlyphHeight =
             items.maxOfOrNull { (glyph, scaleFactor) -> glyph.height * scaleFactor } ?: 0f
         val gscale =
-            iosBatteryGlyphScale(
+            henshinBatteryGlyphScale(
                 glyphHeight = maxGlyphHeight,
                 totalWidth = totalGlyphWidth,
                 maxHeight = if (showPercentInside) 7.4f else 8.0f,
@@ -374,7 +374,7 @@ fun HenshinLiquidBattery(
                         drawPath(glyph.path, color = color)
                     }
                 }
-                x += (glyph.width * scaleFactor + IOS_BATTERY_INTER_GLYPH_PAD) * gscale
+                x += (glyph.width * scaleFactor + HENSHIN_BATTERY_INTER_GLYPH_PAD) * gscale
             }
         }
 

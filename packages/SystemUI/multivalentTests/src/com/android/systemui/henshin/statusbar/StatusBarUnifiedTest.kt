@@ -22,7 +22,7 @@ class StatusBarUnifiedTest {
     fun unifiedClusterMode_unknownFallsBackToOff() {
         assertEquals(UnifiedClusterMode.Off, UnifiedClusterMode.from(-1))
         assertEquals(UnifiedClusterMode.Off, UnifiedClusterMode.from(99))
-        assertEquals(UnifiedClusterMode.IosRing, UnifiedClusterMode.from(1))
+        assertEquals(UnifiedClusterMode.OrbitalRing, UnifiedClusterMode.from(1))
         assertEquals(UnifiedClusterMode.HenshinHalo, UnifiedClusterMode.from(2))
         assertEquals(UnifiedClusterMode.DuoPill, UnifiedClusterMode.from(3))
     }

@@ -97,15 +97,15 @@ abstract class TintDrawable(
 }
 
 /** Four rounded bars with dimmed empty slots, like the iOS cellular indicator. */
-class IosCellularDrawable(context: Context) : TintDrawable(context, 17f, 12f) {
-    private var spec = IosCellularSpec(filledBars = 0)
+class ClassicCellularDrawable(context: Context) : TintDrawable(context, 17f, 12f) {
+    private var spec = HenshinCellularSpec(filledBars = 0)
     private val rect = RectF()
 
     fun setPackedState(packedState: Int) {
-        setSpec(IosCellularSpec.fromPackedState(packedState))
+        setSpec(HenshinCellularSpec.fromPackedState(packedState))
     }
 
-    fun setSpec(newSpec: IosCellularSpec) {
+    fun setSpec(newSpec: HenshinCellularSpec) {
         if (spec != newSpec) {
             spec = newSpec
             invalidateSelf()
@@ -178,11 +178,11 @@ class IosCellularDrawable(context: Context) : TintDrawable(context, 17f, 12f) {
 }
 
 /** The iOS Wi-Fi glyph: a dot and three round-capped arcs, with dimmed outer levels. */
-class IosWifiDrawable(context: Context) : TintDrawable(context, 15.6f, 12f) {
-    private var spec = IosWifiSpec(level = 0)
+class ClassicWifiDrawable(context: Context) : TintDrawable(context, 15.6f, 12f) {
+    private var spec = HenshinWifiSpec(level = 0)
     private val arcRect = RectF()
 
-    fun setSpec(newSpec: IosWifiSpec) {
+    fun setSpec(newSpec: HenshinWifiSpec) {
         if (spec != newSpec) {
             spec = newSpec
             invalidateSelf()
@@ -253,7 +253,7 @@ class IosWifiDrawable(context: Context) : TintDrawable(context, 15.6f, 12f) {
  * dynamic intrinsic width matching the label so there is no dead horizontal padding next to the
  * battery or signal bars.
  */
-class IosNetworkTypeDrawable(context: Context) : TintDrawable(context, 15.5f, VIRTUAL_HEIGHT) {
+class HenshinNetworkTypeDrawable(context: Context) : TintDrawable(context, 15.5f, VIRTUAL_HEIGHT) {
     private val density = context.resources.displayMetrics.density
     private var label = ""
     private var virtualWidth = DEFAULT_VIRTUAL_WIDTH
@@ -262,7 +262,7 @@ class IosNetworkTypeDrawable(context: Context) : TintDrawable(context, 15.5f, VI
     private val measurePaint =
         Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.FILL
-            typeface = this@IosNetworkTypeDrawable.typeface
+            typeface = this@HenshinNetworkTypeDrawable.typeface
             textSize = BASE_TEXT_SIZE
             letterSpacing = -0.02f
         }
@@ -324,7 +324,7 @@ class IosNetworkTypeDrawable(context: Context) : TintDrawable(context, 15.5f, VI
  */
 class HenshinCellularDrawable(context: Context) : TintDrawable(context, 16f, VIRTUAL_HEIGHT) {
     private val density = context.resources.displayMetrics.density
-    private var spec = IosCellularSpec(filledBars = 0)
+    private var spec = HenshinCellularSpec(filledBars = 0)
     private var label = ""
     private var virtualWidth = henshinCellularVirtualWidth("")
     private val rect = RectF()
@@ -344,7 +344,7 @@ class HenshinCellularDrawable(context: Context) : TintDrawable(context, 16f, VIR
     override fun getIntrinsicHeight(): Int =
         (VIRTUAL_HEIGHT * density).roundToInt().coerceAtLeast(1)
 
-    fun setSpec(newSpec: IosCellularSpec) {
+    fun setSpec(newSpec: HenshinCellularSpec) {
         if (spec != newSpec) {
             spec = newSpec
             invalidateSelf()
@@ -423,10 +423,10 @@ class HenshinCellularDrawable(context: Context) : TintDrawable(context, 16f, VIR
 
 /** HenshinOS signature Wi-Fi indicator: lush thick round-capped arcs paired with a soft dot. */
 class HenshinWifiDrawable(context: Context) : TintDrawable(context, 16.2f, 12f) {
-    private var spec = IosWifiSpec(level = 0)
+    private var spec = HenshinWifiSpec(level = 0)
     private val arcRect = RectF()
 
-    fun setSpec(newSpec: IosWifiSpec) {
+    fun setSpec(newSpec: HenshinWifiSpec) {
         if (spec != newSpec) {
             spec = newSpec
             invalidateSelf()
@@ -534,7 +534,7 @@ class HenshinVolteDrawable(context: Context) : TintDrawable(context, VIRTUAL_WID
  * iOS-style custom VoLTE badge: crisp stacked "Vo" / "LTE" inside a compact rounded border box,
  * sized to sit cleanly beside the ascending signal bars.
  */
-class IosVolteDrawable(context: Context) : TintDrawable(context, VIRTUAL_WIDTH, VIRTUAL_HEIGHT) {
+class ClassicVolteDrawable(context: Context) : TintDrawable(context, VIRTUAL_WIDTH, VIRTUAL_HEIGHT) {
     private val rect = RectF()
     private val textBounds = Rect()
     private val bold = Typeface.create(Typeface.DEFAULT, 700, false)
