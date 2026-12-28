@@ -698,9 +698,16 @@ public class FaceService extends SystemService {
             if (faceSensorConfigurations.hasSensorConfigurations()) {
                 final Pair<String, SensorProps[]> filteredSensorProps =
                         filterAvailableHalInstances(faceSensorConfigurations);
-                providers.add(mFaceProviderFunction.getFaceProvider(filteredSensorProps,
-                        faceSensorConfigurations.getResetLockoutRequiresChallenge()));
-                return providers;
+                // addHidlConfigs always inserts a "defaultHIDL" entry even when
+                // config_biometric_sensors has no TYPE_FACE sensors (length == 0).
+                // AIDL entries intentionally keep a null array until fetched lazily.
+                final boolean hasRealHal = filteredSensorProps.second == null
+                        || filteredSensorProps.second.length > 0;
+                if (hasRealHal) {
+                    providers.add(mFaceProviderFunction.getFaceProvider(filteredSensorProps,
+                            faceSensorConfigurations.getResetLockoutRequiresChallenge()));
+                    return providers;
+                }
             }
             if (SenseUtils.canUseProvider()) {
                 providers.addAll(getSenseProviders());
