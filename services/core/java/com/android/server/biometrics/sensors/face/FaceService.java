@@ -698,18 +698,25 @@ public class FaceService extends SystemService {
             if (faceSensorConfigurations.hasSensorConfigurations()) {
                 final Pair<String, SensorProps[]> filteredSensorProps =
                         filterAvailableHalInstances(faceSensorConfigurations);
-                // addHidlConfigs always inserts a "defaultHIDL" entry even when
-                // config_biometric_sensors has no TYPE_FACE sensors (length == 0).
-                // AIDL entries intentionally keep a null array until fetched lazily.
-                final boolean hasRealHal = filteredSensorProps.second == null
-                        || filteredSensorProps.second.length > 0;
+                // getDeclaredInstances() always appends "virtual" even when no
+                // hardware face HAL is declared, and addHidlConfigs() always adds
+                // "defaultHIDL" with SensorProps[0] when config_biometric_sensors
+                // has no TYPE_FACE sensors. Skip both when falling back to Sense.
+                final boolean isVirtualDisabled =
+                        "virtual".equals(filteredSensorProps.first)
+                                && !Utils.isFaceVirtualEnabled(getContext());
+                final boolean hasRealHal = !isVirtualDisabled
+                        && (filteredSensorProps.second == null
+                                || filteredSensorProps.second.length > 0);
                 if (hasRealHal) {
+                    Slog.i(TAG, "Using hardware face HAL instance: " + filteredSensorProps.first);
                     providers.add(mFaceProviderFunction.getFaceProvider(filteredSensorProps,
                             faceSensorConfigurations.getResetLockoutRequiresChallenge()));
                     return providers;
                 }
             }
             if (SenseUtils.canUseProvider()) {
+                Slog.i(TAG, "Using SenseProvider for Face Unlock");
                 providers.addAll(getSenseProviders());
             }
             return providers;
