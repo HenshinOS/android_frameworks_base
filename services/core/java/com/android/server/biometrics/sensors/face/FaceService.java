@@ -696,23 +696,29 @@ public class FaceService extends SystemService {
                 FaceSensorConfigurations faceSensorConfigurations) {
             final List<ServiceProvider> providers = new ArrayList<>();
             if (faceSensorConfigurations.hasSensorConfigurations()) {
-                final Pair<String, SensorProps[]> filteredSensorProps =
-                        filterAvailableHalInstances(faceSensorConfigurations);
-                // getDeclaredInstances() always appends "virtual" even when no
-                // hardware face HAL is declared, and addHidlConfigs() always adds
-                // "defaultHIDL" with SensorProps[0] when config_biometric_sensors
-                // has no TYPE_FACE sensors. Skip both when falling back to Sense.
-                final boolean isVirtualDisabled =
-                        "virtual".equals(filteredSensorProps.first)
+                // Check disabled "virtual" BEFORE filterAvailableHalInstances(),
+                // because getSensorPropForInstance("virtual") blocks forever in
+                // ServiceManager.waitForService(IVirtualHal/virtual).
+                final boolean onlyVirtualDisabled =
+                        faceSensorConfigurations.isSingleSensorConfigurationPresent()
+                                && "virtual".equals(faceSensorConfigurations.getSensorInstance())
                                 && !Utils.isFaceVirtualEnabled(getContext());
-                final boolean hasRealHal = !isVirtualDisabled
-                        && (filteredSensorProps.second == null
-                                || filteredSensorProps.second.length > 0);
-                if (hasRealHal) {
-                    Slog.i(TAG, "Using hardware face HAL instance: " + filteredSensorProps.first);
-                    providers.add(mFaceProviderFunction.getFaceProvider(filteredSensorProps,
-                            faceSensorConfigurations.getResetLockoutRequiresChallenge()));
-                    return providers;
+                if (!onlyVirtualDisabled) {
+                    final Pair<String, SensorProps[]> filteredSensorProps =
+                            filterAvailableHalInstances(faceSensorConfigurations);
+                    final boolean isVirtualDisabled =
+                            "virtual".equals(filteredSensorProps.first)
+                                    && !Utils.isFaceVirtualEnabled(getContext());
+                    final boolean hasRealHal = !isVirtualDisabled
+                            && (filteredSensorProps.second == null
+                                    || filteredSensorProps.second.length > 0);
+                    if (hasRealHal) {
+                        Slog.i(TAG, "Using hardware face HAL instance: "
+                                + filteredSensorProps.first);
+                        providers.add(mFaceProviderFunction.getFaceProvider(filteredSensorProps,
+                                faceSensorConfigurations.getResetLockoutRequiresChallenge()));
+                        return providers;
+                    }
                 }
             }
             if (SenseUtils.canUseProvider()) {
