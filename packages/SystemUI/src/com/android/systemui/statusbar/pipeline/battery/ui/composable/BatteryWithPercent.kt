@@ -46,6 +46,7 @@ import com.android.systemui.henshin.statusbar.CLASSIC_BATTERY_HEIGHT
 import com.android.systemui.henshin.statusbar.HENSHIN_BATTERY_HEIGHT
 import com.android.systemui.henshin.statusbar.HENSHIN_BATTERY_HEIGHT
 import com.android.systemui.henshin.statusbar.StatusBarLook
+import com.android.systemui.henshin.statusbar.currentStatusBarLook
 import com.android.systemui.henshin.statusbar.henshinBatteryWidth
 import com.android.systemui.henshin.statusbar.henshinBatteryTotalWidth
 import com.android.systemui.statusbar.phone.domain.interactor.IsAreaDark
@@ -60,7 +61,7 @@ fun BatteryWithPercent(
     modifier: Modifier = Modifier,
     showPercent: Boolean = true,
     showEstimate: Boolean = false,
-    look: StatusBarLook = StatusBarLook.Henshin,
+    look: StatusBarLook = currentStatusBarLook(),
 ) {
     val batteryHeight =
         with(LocalDensity.current) {

@@ -28,6 +28,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
+import com.android.systemui.henshin.statusbar.currentStatusBarLook
 import com.android.systemui.lifecycle.rememberViewModel
 import com.android.systemui.statusbar.phone.domain.interactor.IsAreaDark
 import com.android.systemui.statusbar.pipeline.battery.ui.viewmodel.BatteryViewModel
@@ -54,7 +55,16 @@ fun BatteryWithEstimate(
         horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (showIcon) {
+        val look = currentStatusBarLook()
+        if (showIcon && !look.useSystemClockDefaults) {
+            // The same battery as in the status bar, which this one replaces.
+            BatteryWithPercent(
+                viewModel = viewModel,
+                isDarkProvider = isDarkProvider,
+                showPercent = viewModel.isBatteryPercentSettingEnabled,
+                look = look,
+            )
+        } else if (showIcon) {
             UnifiedBattery(
                 viewModel = viewModel,
                 isDarkProvider = isDarkProvider,
