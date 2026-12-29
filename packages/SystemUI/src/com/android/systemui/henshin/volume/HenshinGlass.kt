@@ -8,6 +8,7 @@ package com.android.systemui.henshin.volume
 import android.graphics.Paint
 import android.graphics.RuntimeShader
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -28,6 +29,7 @@ import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
@@ -63,7 +65,7 @@ class HenshinGlass(
     /** How the glass looks and moves, as the user chose it. */
     val style: GlassStyle = GlassStyle.Liquid,
 ) {
-    val shape = RoundedCornerShape(corner)
+    val shape = RoundedCornerShape(BlockCorner(corner))
     val volumeGround: Color = Color(style.volumeSurface(tint.toArgb(), isNight))
 
     /** What lies in a block is as round or square as the block. */
@@ -76,6 +78,8 @@ class HenshinGlass(
         const val DEFAULT_CORNER = 50
         /** The setting of what the panels are made of: glass, or [SOLID]. */
         const val MATERIAL = "henshin_panel_material"
+        /** The setting of how round the blocks are, from 0 to 100. */
+        const val CORNER = "henshin_controls_corner"
         const val SOLID = 1
         val BLUR = 28.dp
         private val NIGHT_BLOCK = Color(0xFF222934)
@@ -170,6 +174,28 @@ class HenshinGlass(
                     style = style,
                 )
         }
+    }
+}
+
+/**
+ * The corner of a block. When the user makes the blocks round, a button is a circle and a bar is a
+ * capsule however large they are, while a card keeps corners, which leave room for what is in it.
+ */
+@Immutable
+private data class BlockCorner(private val corner: Dp) : CornerSize {
+    override fun toPx(shapeSize: Size, density: Density): Float =
+        with(density) {
+            val half = shapeSize.minDimension / 2
+            val usual = corner.toPx()
+            val part = (corner - MIDDLE) / (ROUND - MIDDLE)
+            if (part <= 0f || shapeSize.minDimension > LARGEST_BUTTON.toPx()) usual
+            else maxOf(usual, MIDDLE.toPx() + (half - MIDDLE.toPx()) * part.coerceAtMost(1f))
+        }
+
+    private companion object {
+        val MIDDLE = 26.dp
+        val ROUND = 40.dp
+        val LARGEST_BUTTON = 140.dp
     }
 }
 

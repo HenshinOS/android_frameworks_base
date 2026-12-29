@@ -150,10 +150,20 @@ constructor(
                     )
                 },
                 glassIntensity,
-            ) { text, intensity ->
-                if (text.isNullOrBlank())
-                    GlassStyle.Liquid.copy(blur = HenshinGlass.frost(intensity).value)
-                else GlassStyle.parse(text)
+                setting(Settings.Secure.getUriFor(HenshinGlass.CORNER)) {
+                    Settings.Secure.getIntForUser(
+                        resolver,
+                        HenshinGlass.CORNER,
+                        -1,
+                        UserHandle.USER_CURRENT,
+                    )
+                },
+            ) { text, intensity, corner ->
+                val style =
+                    if (text.isNullOrBlank())
+                        GlassStyle.Liquid.copy(blur = HenshinGlass.frost(intensity).value)
+                    else GlassStyle.parse(text)
+                style.withCorner(corner)
             }
             .stateIn(scope, SharingStarted.Eagerly, GlassStyle.Liquid)
 

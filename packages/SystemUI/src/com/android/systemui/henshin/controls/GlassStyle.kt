@@ -69,6 +69,10 @@ data class GlassStyle(
                 else -> GlassPreset.Custom
             }
 
+    /** With the corners of the setting, which is apart from the glass. A negative one is not set. */
+    fun withCorner(corner: Int): GlassStyle =
+        if (corner < 0) this else copy(corner = corner.coerceAtMost(100))
+
     /** The style as the text of the setting. */
     fun toText(): String =
         buildString {

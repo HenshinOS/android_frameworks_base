@@ -65,10 +65,16 @@ constructor(
      * fallback until the style is saved once.
      */
     val glassStyle: StateFlow<GlassStyle> =
-        combine(settings.stringSetting(GlassStyle.KEY), glassIntensity) { text, intensity ->
-                if (text.isNullOrBlank())
-                    GlassStyle.Liquid.copy(blur = HenshinGlass.frost(intensity).value)
-                else GlassStyle.parse(text)
+        combine(
+                settings.stringSetting(GlassStyle.KEY),
+                glassIntensity,
+                settings.intSetting(HenshinGlass.CORNER, -1),
+            ) { text, intensity, corner ->
+                val style =
+                    if (text.isNullOrBlank())
+                        GlassStyle.Liquid.copy(blur = HenshinGlass.frost(intensity).value)
+                    else GlassStyle.parse(text)
+                style.withCorner(corner)
             }
             .distinctUntilChanged()
             .stateIn(scope, SharingStarted.Eagerly, GlassStyle.Liquid)

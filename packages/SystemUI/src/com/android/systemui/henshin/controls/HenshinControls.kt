@@ -56,6 +56,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -210,6 +212,10 @@ internal fun Modifier.block(glass: HenshinGlass, color: () -> Color = { glass.bl
 private fun HenshinGlass.ground(color: Color): Color =
     style.surfaceColor?.let { Color(it) } ?: color
 
+/** The radius that the shape of the blocks has at some size. */
+private fun DrawScope.radiusOf(glass: HenshinGlass): CornerRadius =
+    CornerRadius(minOf(glass.shape.topStart.toPx(size, this), size.minDimension / 2))
+
 private fun Modifier.glassBlock(glass: HenshinGlass, screen: HenshinScreen, color: () -> Color) =
     drawBackdrop(
         backdrop = screen,
@@ -258,7 +264,7 @@ private fun Modifier.glassBlock(glass: HenshinGlass, screen: HenshinScreen, colo
                     color = Color(edge).copy(alpha = glass.style.borderAlpha),
                     topLeft = Offset(line / 2, line / 2),
                     size = Size(size.width - line, size.height - line),
-                    cornerRadius = CornerRadius(glass.corner.toPx()),
+                    cornerRadius = radiusOf(glass),
                     style = Stroke(line),
                 )
             }
@@ -267,7 +273,7 @@ private fun Modifier.glassBlock(glass: HenshinGlass, screen: HenshinScreen, colo
 
 private fun Modifier.plainBlock(glass: HenshinGlass, color: () -> Color) =
     drawWithContent {
-            val radius = CornerRadius(glass.corner.toPx())
+            val radius = radiusOf(glass)
             val line = 1.dp.toPx()
             drawRoundRect(glass.ground(color()), cornerRadius = radius)
             // The edge is above the content, as some blocks have a ground of their own.
@@ -652,7 +658,7 @@ private fun TileButton(
     state: TileUiState,
     isSmall: Boolean,
     color: () -> Color,
-    corner: Dp,
+    shape: Shape,
     style: GlassStyle,
     modifier: Modifier,
     onLongPress: (() -> Unit)? = null,
@@ -665,7 +671,7 @@ private fun TileButton(
     Expandable(
         expandable = expandable,
         controller =
-            rememberExpandableController(color = color, shape = RoundedCornerShape(corner)),
+            rememberExpandableController(color = color, shape = shape),
         modifier = modifier,
         useModifierBasedImplementation = true,
         defaultMinSize = false,
@@ -674,7 +680,7 @@ private fun TileButton(
         val isSwitch = isSmall && state.handlesToggleClick
         Box(
             Modifier.fillMaxSize()
-                .glassPress(style, interaction, RoundedCornerShape(corner))
+                .glassPress(style, interaction, shape)
                 .combinedClickable(
                     interactionSource = interaction,
                     indication = LocalIndication.current,
@@ -725,7 +731,7 @@ internal fun TileBlock(
                 state,
                 isSmall = true,
                 color = { ground },
-                corner = glass.corner,
+                shape = glass.shape,
                 style = glass.style,
                 Modifier.fillMaxWidth().aspectRatio(1f).block(glass) { ground },
                 onLongPress,
@@ -746,7 +752,7 @@ internal fun TileBlock(
         state,
         isSmall = !isWide,
         color = { ground },
-        corner = glass.corner,
+        shape = glass.shape,
         style = glass.style,
         Modifier.fillMaxSize().block(glass) { ground },
         onLongPress,
@@ -999,7 +1005,7 @@ private fun LinkLine(
         state,
         isSmall = false,
         color = { Color.Transparent },
-        corner = glass.cornerOf(42.dp),
+        shape = glass.shapeOf(42.dp),
         style = glass.style,
         Modifier.fillMaxWidth()
             .height(42.dp)
@@ -1031,7 +1037,7 @@ private fun LinkDot(
         state,
         isSmall = true,
         color = { ground },
-        corner = glass.cornerOf(size),
+        shape = glass.shapeOf(size),
         style = glass.style,
         Modifier.size(size)
             .expandedSource(expansion, blockId)
