@@ -85,6 +85,7 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.max
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.android.compose.animation.scene.ContentScope
 import com.android.compose.animation.scene.ElementKey
 import com.android.compose.animation.scene.LowestZIndexContentPicker
@@ -99,7 +100,12 @@ import com.android.systemui.common.ui.compose.windowinsets.CutoutLocation
 import com.android.systemui.common.ui.compose.windowinsets.LocalDisplayCutout
 import com.android.systemui.common.ui.compose.windowinsets.LocalScreenCornerRadius
 import com.android.systemui.compose.modifiers.sysuiResTag
+import com.android.systemui.henshin.statusbar.HenshinStatusBarStyle
+import com.android.systemui.henshin.statusbar.HenshinStatusBarTuningState
+import com.android.systemui.henshin.statusbar.HenshinUnifiedStatusState
+import com.android.systemui.henshin.statusbar.UnifiedClusterMode
 import com.android.systemui.kairos.util.nameTag
+import com.android.systemui.lifecycle.rememberViewModel
 import com.android.systemui.privacy.AbstractOngoingPrivacyChip
 import com.android.systemui.privacy.OngoingPrivacyChip
 import com.android.systemui.privacy.PrivacyItem
@@ -112,6 +118,7 @@ import com.android.systemui.shade.ui.viewmodel.ShadeHeaderViewModel
 import com.android.systemui.statusbar.phone.StatusBarLocation
 import com.android.systemui.statusbar.phone.domain.interactor.IsAreaDark
 import com.android.systemui.statusbar.pipeline.battery.ui.composable.BatteryWithEstimate
+import com.android.systemui.statusbar.pipeline.battery.ui.composable.UnifiedStatusCluster
 import com.android.systemui.statusbar.pipeline.mobile.StatusBarMobileIconKairos
 import com.android.systemui.statusbar.pipeline.mobile.ui.MobileViewLogger
 import com.android.systemui.statusbar.pipeline.mobile.ui.view.ModernShadeCarrierGroupMobileView
@@ -698,14 +705,48 @@ private fun BatteryInfo(
             ChipHighlightModel.Strong -> IsAreaDark { !isQuickSettingsDarkTheme }
             ChipHighlightModel.Weak -> IsAreaDark { isQuickSettingsDarkTheme }
         }
-    BatteryWithEstimate(
-        viewModelFactory = viewModel.batteryViewModelFactory,
-        isDarkProvider = { isDarkProvider },
-        showIcon = showIcon,
-        showEstimate = useExpandedFormat,
-        textColor = textColor,
+    val clusterMode = unifiedClusterMode()
+    val showCluster = showIcon && clusterMode != UnifiedClusterMode.Off
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalAlignment = Alignment.CenterVertically,
         modifier = modifier.sysuiResTag(ShadeHeader.TestTags.BatteryTestTag),
-    )
+    ) {
+        if (showCluster) {
+            val battery =
+                rememberViewModel(traceName = "ShadeHeader#UnifiedStatusCluster") {
+                    viewModel.batteryViewModelFactory.create()
+                }
+            val snapshot by HenshinUnifiedStatusState.snapshot.collectAsStateWithLifecycle()
+            UnifiedStatusCluster(
+                mode = clusterMode,
+                viewModel = battery,
+                snapshot = snapshot,
+                isDarkProvider = { isDarkProvider },
+                showPercent =
+                    battery.isBatteryPercentSettingEnabled ||
+                        battery.isBatteryPercentInsideIconSettingEnabled,
+            )
+        }
+        if (!showCluster || useExpandedFormat) {
+            BatteryWithEstimate(
+                viewModelFactory = viewModel.batteryViewModelFactory,
+                isDarkProvider = { isDarkProvider },
+                showIcon = showIcon && !showCluster,
+                showEstimate = useExpandedFormat,
+                textColor = textColor,
+            )
+        }
+    }
+}
+
+/** The cluster of the status bar, which its header above the panels shows as well. */
+@Composable
+private fun unifiedClusterMode(): UnifiedClusterMode {
+    val style by HenshinStatusBarStyle.style.collectAsStateWithLifecycle()
+    val tuning by HenshinStatusBarTuningState.tuning.collectAsStateWithLifecycle()
+    return if (tuning.isUnifiedClusterActive(style)) tuning.unifiedClusterMode
+    else UnifiedClusterMode.Off
 }
 
 @Composable
@@ -854,6 +895,7 @@ private fun ContentScope.StatusIcons(
             isLocationIndicationEnabled = viewModel.isLocationIndicationEnabled,
             modifier = modifier,
             content = movableContent,
+            isUnifiedCluster = unifiedClusterMode() != UnifiedClusterMode.Off,
         )
     }
 }

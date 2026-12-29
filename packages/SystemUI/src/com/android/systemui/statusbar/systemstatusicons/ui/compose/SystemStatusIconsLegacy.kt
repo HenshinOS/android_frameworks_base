@@ -51,12 +51,15 @@ fun SystemStatusIconsLegacy(
      * [TintedIconManager].
      */
     content: MovableSystemStatusIconLegacy,
+    /** Whether the unified cluster of HenshinOS shows the connections in place of their icons. */
+    isUnifiedCluster: Boolean = false,
 ) {
     val carrierIconSlots =
         listOf(
             stringResource(id = com.android.internal.R.string.status_bar_mobile),
             stringResource(id = com.android.internal.R.string.status_bar_stacked_mobile),
         )
+    val wifiSlot = stringResource(id = com.android.internal.R.string.status_bar_wifi)
     val cameraSlot = stringResource(id = com.android.internal.R.string.status_bar_camera)
     val micSlot = stringResource(id = com.android.internal.R.string.status_bar_microphone)
     val locationSlot = stringResource(id = com.android.internal.R.string.status_bar_location)
@@ -73,12 +76,14 @@ fun SystemStatusIconsLegacy(
     val isMicCameraIndicationEnabled by rememberUpdatedState(isMicCameraIndicationEnabled)
     val isPrivacyChipEnabled by rememberUpdatedState(isPrivacyChipEnabled)
     val isLocationIndicationEnabled by rememberUpdatedState(isLocationIndicationEnabled)
+    val isUnifiedCluster by rememberUpdatedState(isUnifiedCluster)
 
     val update =
         remember(
             statusBarIconController,
             iconManager,
             carrierIconSlots,
+            wifiSlot,
             cameraSlot,
             micSlot,
             locationSlot,
@@ -86,11 +91,13 @@ fun SystemStatusIconsLegacy(
             { container: StatusIconContainer ->
                 container.setQsExpansionTransitioning(isTransitioning)
 
-                if (isSingleCarrier || !useExpandedFormat) {
+                if (!isUnifiedCluster && (isSingleCarrier || !useExpandedFormat)) {
                     container.removeIgnoredSlots(carrierIconSlots)
                 } else {
                     container.addIgnoredSlots(carrierIconSlots)
                 }
+                if (isUnifiedCluster) container.addIgnoredSlot(wifiSlot)
+                else container.removeIgnoredSlot(wifiSlot)
 
                 if (isPrivacyChipEnabled) {
                     if (isMicCameraIndicationEnabled) {
