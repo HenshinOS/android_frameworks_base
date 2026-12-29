@@ -5,7 +5,6 @@
 
 package com.android.systemui.henshin.controls
 
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -26,7 +25,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -86,6 +84,7 @@ internal fun ExpandedBluetoothContent(
             )
             SwitchRow(
                 label = stringResource(R.string.turn_on_bluetooth),
+                colors = glass.onColors("bt"),
                 isOn = state.isEnabled,
                 enabled = state.isAvailable,
                 glass = glass,
@@ -152,17 +151,16 @@ private fun DeviceRow(
     glass: HenshinGlass,
     viewModel: ExpandedBluetoothViewModel,
 ) {
-    val ground by
-        animateColorAsState(if (item.isActive) glass.accent else glass.well, label = "btDevice")
-    val ink = if (item.isActive) Color.White else glass.ink
-    val soft = if (item.isActive) Color.White.copy(alpha = .8f) else glass.soft
+    val ground by animateGround(item.isActive, glass)
+    val ink = if (item.isActive) glass.onInk else glass.ink
+    val soft = if (item.isActive) glass.onInk.copy(alpha = .7f) else glass.soft
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         modifier =
             Modifier.fillMaxWidth()
                 .heightIn(min = 56.dp)
-                .block(glass) { ground }
+                .blockOf(glass) { ground }
                 .clickable(
                     enabled = item.isEnabled,
                     role = Role.Button,
@@ -204,16 +202,17 @@ private fun DeviceRow(
 @Composable
 internal fun SwitchRow(
     label: String,
+    colors: TileColors,
     isOn: Boolean,
     enabled: Boolean,
     glass: HenshinGlass,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val ground by animateColorAsState(if (isOn) glass.accent else glass.well, label = "switch")
+    val ground by animateGround(isOn, glass, colors.ground)
     val ink =
         when {
-            isOn -> Color.White
+            isOn -> colors.ink
             !enabled -> glass.ink.copy(alpha = .38f)
             else -> glass.ink
         }
@@ -223,7 +222,7 @@ internal fun SwitchRow(
             modifier
                 .fillMaxWidth()
                 .heightIn(min = 48.dp)
-                .block(glass) { ground }
+                .blockOf(glass) { ground }
                 .clickable(enabled = enabled, role = Role.Switch, onClick = onClick)
                 .semantics {
                     contentDescription = label
@@ -260,7 +259,7 @@ internal fun CardButton(
         modifier =
             modifier
                 .heightIn(min = 48.dp)
-                .block(glass) { glass.well }
+                .block(glass, glass.well)
                 .clickable(role = Role.Button, onClick = onClick)
                 .padding(horizontal = 8.dp, vertical = 6.dp),
     ) {

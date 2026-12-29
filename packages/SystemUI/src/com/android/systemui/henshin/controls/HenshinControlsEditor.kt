@@ -655,7 +655,7 @@ private fun DoneButton(glass: HenshinGlass, onClick: () -> Unit) {
         contentAlignment = Alignment.Center,
         modifier =
             Modifier.height(BUTTON)
-                .block(glass) { glass.accent }
+                .blockOf(glass) { glass.accent }
                 .clickable(role = Role.Button, onClick = onClick)
                 .padding(horizontal = 18.dp),
     ) {

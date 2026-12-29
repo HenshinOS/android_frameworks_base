@@ -5,7 +5,6 @@
 
 package com.android.systemui.henshin.controls
 
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -81,6 +80,7 @@ internal fun ExpandedWifiContent(
             )
             SwitchRow(
                 label = stringResource(R.string.turn_on_wifi),
+                colors = glass.onColors("wifi"),
                 isOn = state.isEnabled,
                 enabled = state.canChangeWifiState,
                 glass = glass,
@@ -138,11 +138,7 @@ private fun NetworkRow(
     glass: HenshinGlass,
     holder: InternetDetailsHolder,
 ) {
-    val ground by
-        animateColorAsState(
-            if (network.isConnected) glass.accent else glass.well,
-            label = "wifiNetwork",
-        )
+    val ground by animateGround(network.isConnected, glass, glass.accent, glass.well)
     val ink = if (network.isConnected) Color.White else glass.ink
     val soft = if (network.isConnected) Color.White.copy(alpha = .8f) else glass.soft
     // The icon only changes with the strength or the state, not with every scan.
@@ -154,7 +150,7 @@ private fun NetworkRow(
         modifier =
             Modifier.fillMaxWidth()
                 .heightIn(min = 56.dp)
-                .block(glass) { ground }
+                .blockOf(glass) { ground }
                 .clickable(
                     enabled = network.isEnabled,
                     role = Role.Button,

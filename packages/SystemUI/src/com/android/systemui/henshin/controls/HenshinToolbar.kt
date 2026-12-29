@@ -97,7 +97,7 @@ private fun ToolbarButton(
     if (model == null) return
     // A click of its own would make it 48 dp large, which is seen around the glass.
     Expandable(
-        controller = rememberExpandableController(color = { glass.block }, shape = glass.shape),
+        controller = rememberExpandableController(color = { glass.idle }, shape = glass.shape),
         modifier = Modifier.size(BUTTON).block(glass).sysuiResTag(tag),
         useModifierBasedImplementation = true,
         defaultMinSize = false,

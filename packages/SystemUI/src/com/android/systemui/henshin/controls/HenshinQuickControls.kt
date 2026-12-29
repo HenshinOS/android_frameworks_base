@@ -5,7 +5,6 @@
 
 package com.android.systemui.henshin.controls
 
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -23,7 +22,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -208,12 +206,12 @@ private fun RowScope.MobileCard(
 private fun AutoButton(viewModel: BrightnessSliderViewModel, glass: HenshinGlass, size: Dp) {
     val isOn = viewModel.autoMode
     val name = stringResource(R.string.henshin_auto_brightness)
-    val ground by animateColorAsState(if (isOn) glass.accent else glass.block, label = "auto")
+    val ground by animateGround(isOn, glass)
     Box(
         contentAlignment = Alignment.Center,
         modifier =
             Modifier.size(size)
-                .block(glass) { ground }
+                .blockOf(glass) { ground }
                 .clickable(role = Role.Switch, onClick = viewModel::onIconClick)
                 .semantics {
                     contentDescription = name
@@ -224,7 +222,7 @@ private fun AutoButton(viewModel: BrightnessSliderViewModel, glass: HenshinGlass
             painterResource(R.drawable.ic_qs_brightness_auto_on),
             null,
             Modifier.size(26.dp),
-            if (isOn) Color.White else glass.ink,
+            if (isOn) glass.onInk else glass.ink,
         )
     }
 }

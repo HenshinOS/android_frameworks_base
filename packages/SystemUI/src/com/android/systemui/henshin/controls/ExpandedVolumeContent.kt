@@ -30,7 +30,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -219,7 +218,7 @@ private fun RingerModes(viewModel: ExpandedVolumeViewModel, glass: HenshinGlass)
                 modifier =
                     Modifier.weight(1f).heightIn(min = 56.dp)
                         .clip(glass.shapeOf(56.dp))
-                        .background(if (selected) glass.accent else glass.well)
+                        .background(if (selected) glass.on else glass.well)
                         .selectable(
                             selected = selected,
                             role = Role.RadioButton,
@@ -230,12 +229,12 @@ private fun RingerModes(viewModel: ExpandedVolumeViewModel, glass: HenshinGlass)
                 Icon(
                     painterResource(icon),
                     contentDescription = null,
-                    tint = if (selected) Color.White else glass.ink,
+                    tint = if (selected) glass.onInk else glass.ink,
                     modifier = Modifier.size(18.dp),
                 )
                 Line(
                     label,
-                    if (selected) Color.White else glass.ink,
+                    if (selected) glass.onInk else glass.ink,
                     12.sp,
                     FontWeight.Medium,
                     Modifier.fillMaxWidth(),

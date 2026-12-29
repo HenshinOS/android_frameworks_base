@@ -7,7 +7,6 @@ package com.android.systemui.henshin.controls
 
 import android.content.Context
 import android.service.quicksettings.Tile
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -28,7 +27,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -164,16 +162,15 @@ private fun BrightnessActions(
 private fun AutomaticBrightnessButton(viewModel: BrightnessSliderViewModel, glass: HenshinGlass) {
     val isOn = viewModel.autoMode
     val label = stringResource(R.string.henshin_auto_brightness)
-    val ground by
-        animateColorAsState(if (isOn) glass.accent else glass.well, label = "autoBrightness")
-    val ink = if (isOn) Color.White else glass.ink
+    val ground by animateGround(isOn, glass, off = glass.well)
+    val ink = if (isOn) glass.onInk else glass.ink
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         modifier =
             Modifier.fillMaxWidth()
                 .heightIn(min = 48.dp)
-                .block(glass) { ground }
+                .blockOf(glass) { ground }
                 .clickable(role = Role.Switch, onClick = viewModel::onIconClick)
                 .semantics {
                     contentDescription = label
@@ -199,11 +196,10 @@ private fun TileToggle(tile: TileViewModel, glass: HenshinGlass) {
     val accessibility = state.accessibilityUiState
     val isOn = state.visualState == Tile.STATE_ACTIVE
     val enabled = state.handlesMainClick && state.visualState != Tile.STATE_UNAVAILABLE
-    val ground by
-        animateColorAsState(if (isOn) glass.accent else glass.well, label = "tileToggle")
+    val ground by animateGround(isOn, glass, off = glass.well)
     val ink =
         when {
-            isOn -> Color.White
+            isOn -> glass.onInk
             !enabled -> glass.ink.copy(alpha = .38f)
             else -> glass.ink
         }
@@ -213,7 +209,7 @@ private fun TileToggle(tile: TileViewModel, glass: HenshinGlass) {
         modifier =
             Modifier.fillMaxWidth()
                 .heightIn(min = 48.dp)
-                .block(glass) { ground }
+                .blockOf(glass) { ground }
                 .clickable(enabled = enabled, role = accessibility.accessibilityRole) {
                     if (state.handlesToggleClick) tile.toggleClick() else tile.mainClick(null)
                 }

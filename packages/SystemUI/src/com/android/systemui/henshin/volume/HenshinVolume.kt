@@ -58,22 +58,26 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -83,6 +87,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -134,6 +139,7 @@ private const val PANEL_PATIENCE = 2
 private const val PATIENCE_MS = 2500L
 private const val LEAVE_MS = 700L
 private val TRACK_CORNER = 20.dp
+private val ICON_INSET = 18.dp
 private val STRETCH = 20.dp
 
 @Composable
@@ -299,6 +305,8 @@ private fun Volume(
                 icon = buttons,
                 Modifier.fillMaxSize()
                     .graphicsLayer { alpha = 1f - open }
+                    // By night the glass itself is dark enough.
+                    .background(if (glass.isNight) Color.Transparent else glass.groove)
                     .then(
                         if (isPanel) Modifier.clearAndSetSemantics {}
                         else Modifier.trackSemantics(track, sideAction(viewModel, state))
@@ -540,32 +548,21 @@ internal fun Track(
     icon: Float,
     modifier: Modifier,
     isLying: Boolean = false,
-    bright: Color = glass.bright,
-    deep: Color = glass.deep,
 ) {
     val horizon = remember { HenshinHorizon() }
     val model = track.model
+    var length by remember { mutableIntStateOf(0) }
     Box(
         contentAlignment = if (isLying) AbsoluteAlignment.CenterLeft else Alignment.BottomCenter,
-        modifier = modifier,
+        modifier = modifier.onSizeChanged { length = if (isLying) it.width else it.height },
     ) {
         Canvas(Modifier.fillMaxSize()) {
             with(horizon) {
-                draw(track.level, glass, model?.isDisabled == true, isLying, bright, deep)
+                draw(track.level, glass, model?.isDisabled == true, isLying)
             }
         }
         if (model == null || icon <= 0f) return@Box
-        // White on the planet, dark in front of a bright sky.
-        val isCovered by remember(track) { derivedStateOf { track.level > .17f } }
-        val color by
-            animateColorAsState(
-                when {
-                    model.isDisabled -> glass.soft
-                    isCovered -> Color.White
-                    else -> glass.ink
-                },
-                label = "icon",
-            )
+        val color = if (model.isDisabled) glass.soft else glass.ink
         val shownIcon = model.icon ?: return@Box
         AnimatedContent(
             shownIcon,
@@ -577,14 +574,35 @@ internal fun Track(
             contentAlignment = Alignment.Center,
             label = "sound",
             modifier =
-                (if (isLying) Modifier.absolutePadding(left = 18.dp)
-                    else Modifier.padding(bottom = 18.dp))
+                (if (isLying) Modifier.absolutePadding(left = ICON_INSET)
+                    else Modifier.padding(bottom = ICON_INSET))
                     .size(24.dp)
                     .graphicsLayer {
+                        compositingStrategy = CompositingStrategy.Offscreen
                         alpha = icon.coerceIn(0f, 1f)
                         val size = .9f + .16f * track.level.coerceIn(0f, 1f)
                         scaleX = size
                         scaleY = size
+                    }
+                    .drawWithContent {
+                        drawContent()
+                        if (model.isDisabled) return@drawWithContent
+                        // Always dark on the white planet, also if only a part of it is there.
+                        val filled =
+                            (length * track.level - ICON_INSET.toPx()).coerceIn(0f, size.height)
+                        if (isLying)
+                            drawRect(
+                                glass.onInk,
+                                size = Size(filled, size.height),
+                                blendMode = BlendMode.SrcAtop,
+                            )
+                        else
+                            drawRect(
+                                glass.onInk,
+                                Offset(0f, size.height - filled),
+                                Size(size.width, filled),
+                                blendMode = BlendMode.SrcAtop,
+                            )
                     },
         ) {
             LoadedIcon(it, Modifier.size(24.dp), color)
@@ -735,7 +753,7 @@ private fun Sound(
                     scaleX = 1f - pull * .8f
                 }
                 .clip(RoundedCornerShape(TRACK_CORNER))
-                .background(glass.well)
+                .background(glass.groove)
                 .trackSemantics(track)
                 .trackGestures(state, track),
         )
@@ -827,14 +845,14 @@ private fun RingerModes(
         Modifier.fillMaxWidth()
             .height(HenshinVolumeLayout.RINGER)
             .clip(CircleShape)
-            .background(glass.well)
+            .background(glass.groove)
             .drawBehind {
                 if (index < 0) return@drawBehind
                 val inset = 4.dp.toPx()
                 val cell = (size.width - 2 * inset) / looks.size
                 val at = if (isRtl) looks.size - 1 - place else place
                 drawRoundRect(
-                    glass.accent,
+                    glass.on,
                     Offset(inset + at * cell, inset),
                     Size(cell, size.height - 2 * inset),
                     CornerRadius(size.height / 2),
@@ -845,7 +863,7 @@ private fun RingerModes(
     ) {
         looks.forEachIndexed { at, look ->
             val color by
-                animateColorAsState(if (at == index) Color.White else glass.ink, label = "mode")
+                animateColorAsState(if (at == index) glass.onInk else glass.ink, label = "mode")
             Row(
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically,
@@ -874,8 +892,8 @@ private fun Action(
     isOn: Boolean,
     modifier: Modifier,
 ) {
-    val ground by animateColorAsState(if (isOn) glass.accent else glass.well, label = "action")
-    val color = if (isOn) Color.White else glass.ink
+    val ground by animateColorAsState(if (isOn) glass.on else glass.groove, label = "action")
+    val color = if (isOn) glass.onInk else glass.ink
     Row(
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,

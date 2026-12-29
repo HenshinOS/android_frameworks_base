@@ -362,7 +362,7 @@ fun ExpandedBlockOverlay(
                         .focusRequester(focusRequester)
                         .focusable()
                         .testTag("henshin_expanded_content")
-                        .block(glass)
+                        .block(glass, glass.card)
                         .layout { measurable, constraints ->
                             val bounds = animatedBounds()
                             val width = bounds.width.roundToInt().coerceAtLeast(1)

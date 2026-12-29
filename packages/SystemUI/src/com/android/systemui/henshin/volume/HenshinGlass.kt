@@ -66,6 +66,25 @@ class HenshinGlass(
     val style: GlassStyle = GlassStyle.Liquid,
 ) {
     val shape = RoundedCornerShape(BlockCorner(corner))
+    /** What is on, if it has no color of its own, and what a slider is filled with. */
+    val on: Color = Color.White
+    val onDeep: Color = if (isNight) Color(0xFFD9DFE8) else Color(0xFFE9EDF4)
+    val onInk: Color = Color(0xFF0B1220)
+    /**
+     * The blocks of the control center, and what is off among them. By day they are darker than
+     * [block], so that white is seen on them.
+     */
+    val idle: Color =
+        when {
+            isNight -> block
+            isSolid -> Color(0xFFBCC6D7)
+            style.tint != null -> block
+            else -> Color(0xFF55647E).copy(alpha = .20f)
+        }
+    /** A block that is opened, above the others. It is as light as it can be, for its text. */
+    val card: Color = if (isSolid) idle else block
+    /** What is empty of a slider in the volume panel, on which white is seen as well. */
+    val groove: Color = if (isNight || style.tint != null) well else idle
     val volumeGround: Color = Color(style.volumeSurface(tint.toArgb(), isNight))
 
     /** What lies in a block is as round or square as the block. */
@@ -291,8 +310,6 @@ class HenshinHorizon {
         glass: HenshinGlass,
         isDisabled: Boolean,
         isLying: Boolean = false,
-        bright: Color = glass.bright,
-        deep: Color = glass.deep,
     ) {
         if (size.minDimension <= 0f) return
         // A lying track is drawn standing, and turned to the right.
@@ -307,6 +324,7 @@ class HenshinHorizon {
         shader.setFloatUniform("shown", (level / .03f).coerceIn(0f, 1f))
         shader.setFloatUniform("strength", if (isDisabled) .4f else 1f)
         shader.setFloatUniform("halo", if (glass.isNight) .55f else .34f)
+        val (bright, deep) = glass.on to glass.onDeep
         shader.setFloatUniform("bright", bright.red, bright.green, bright.blue)
         shader.setFloatUniform("deep", deep.red, deep.green, deep.blue)
         paint.shader = shader

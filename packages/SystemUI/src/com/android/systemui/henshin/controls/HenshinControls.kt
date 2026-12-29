@@ -140,8 +140,6 @@ internal val GAP = 16.dp
 val HENSHIN_SIDE = 32.dp
 /** Between a button and its name. */
 internal val NAME_TOP = 4.dp
-private val SUN_BRIGHT = Color(0xFFFFC65C)
-private val SUN_DEEP = Color(0xFFE98A1F)
 
 /** The colors of a panel of HenshinOS, whose blocks are of glass if the screen can be blurred. */
 @Composable
@@ -203,14 +201,16 @@ fun henshinScrimColor(repository: HenshinControlsRepository, isBlurred: Boolean)
     else OverlayShade.Colors.ScrimBackground
 }
 
-/** The ground of one block. */
-internal fun Modifier.block(glass: HenshinGlass, color: () -> Color = { glass.block }): Modifier =
+/** The ground of one block, in the color the user chose for all of them, if any. */
+internal fun Modifier.block(glass: HenshinGlass, color: Color = glass.idle): Modifier {
+    val ground = glass.style.surfaceColor?.let { Color(it) } ?: color
+    return blockOf(glass) { ground }
+}
+
+/** The ground of one block in exactly this color, for one that shows a state with it. */
+internal fun Modifier.blockOf(glass: HenshinGlass, color: () -> Color): Modifier =
     if (glass.screen != null) glassBlock(glass, glass.screen, color)
     else plainBlock(glass, color)
-
-/** The ground of a block, after the color the user chose for it, if any. */
-private fun HenshinGlass.ground(color: Color): Color =
-    style.surfaceColor?.let { Color(it) } ?: color
 
 /** The radius that the shape of the blocks has at some size. */
 private fun DrawScope.radiusOf(glass: HenshinGlass): CornerRadius =
@@ -254,7 +254,7 @@ private fun Modifier.glassBlock(glass: HenshinGlass, screen: HenshinScreen, colo
                 )
             }
         },
-        onDrawSurface = { drawRect(glass.ground(color())) },
+        onDrawSurface = { drawRect(color()) },
         onDrawFront = {
             // A chosen edge color is drawn over the block. Without one, the highlight is the edge.
             val edge = glass.style.borderColor
@@ -275,7 +275,7 @@ private fun Modifier.plainBlock(glass: HenshinGlass, color: () -> Color) =
     drawWithContent {
             val radius = radiusOf(glass)
             val line = 1.dp.toPx()
-            drawRoundRect(glass.ground(color()), cornerRadius = radius)
+            drawRoundRect(color(), cornerRadius = radius)
             // The edge is above the content, as some blocks have a ground of their own.
             drawContent()
             if (glass.style.border) {
@@ -440,8 +440,6 @@ internal fun BrightnessBlock(
         track,
         size,
         glass,
-        SUN_BRIGHT,
-        SUN_DEEP,
         viewModel::onIconClick,
         onLongPress,
     )
@@ -487,8 +485,6 @@ internal fun VolumeBlock(
         track,
         size,
         glass,
-        glass.bright,
-        glass.deep,
         { viewModel.toggleMuted(viewModel.slider.value) },
         onLongPress,
     )
@@ -502,8 +498,6 @@ private fun SliderBlock(
     track: HenshinTrack,
     size: ControlSize,
     glass: HenshinGlass,
-    bright: Color,
-    deep: Color,
     onIconTap: () -> Unit,
     onLongPress: (() -> Unit)? = null,
 ) {
@@ -610,8 +604,6 @@ private fun SliderBlock(
             }
             .block(glass),
         isLying = isLying,
-        bright = bright,
-        deep = deep,
     )
 }
 
@@ -644,10 +636,10 @@ internal val TileUiState.isOff
     get() = visualState == Tile.STATE_UNAVAILABLE
 
 @Composable
-private fun ink(state: TileUiState, isFilled: Boolean, glass: HenshinGlass): Color =
+private fun ink(state: TileUiState, on: TileColors?, glass: HenshinGlass): Color =
     when {
         state.isOff -> glass.ink.copy(alpha = .38f)
-        isFilled -> Color.White
+        on != null -> on.ink
         else -> glass.ink
     }
 
@@ -723,7 +715,9 @@ internal fun TileBlock(
     val isWide = size.width > ControlsLayout.CELL
     // A wide tile with two functions shows its state on the icon only.
     val isFilled = state.isOn && !(isWide && state.handlesToggleClick)
-    val ground by animateColorAsState(if (isFilled) glass.accent else glass.block, label = "ground")
+    val colors = glass.onColors(tile.spec.spec)
+    val ground by animateGround(isFilled, glass, colors.ground)
+    val on = colors.takeIf { isFilled }
     if (size.height > ControlsLayout.CELL) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             TileButton(
@@ -733,12 +727,12 @@ internal fun TileBlock(
                 color = { ground },
                 shape = glass.shape,
                 style = glass.style,
-                Modifier.fillMaxWidth().aspectRatio(1f).block(glass) { ground },
+                Modifier.fillMaxWidth().aspectRatio(1f).blockOf(glass) { ground },
                 onLongPress,
             ) {
                 SmallTileContent(
                     iconProvider = { load(icon) },
-                    color = ink(state, isFilled, glass),
+                    color = ink(state, on, glass),
                     modifier = Modifier.align(Alignment.Center),
                     size = { 27.dp },
                 )
@@ -754,7 +748,7 @@ internal fun TileBlock(
         color = { ground },
         shape = glass.shape,
         style = glass.style,
-        Modifier.fillMaxSize().block(glass) { ground },
+        Modifier.fillMaxSize().blockOf(glass) { ground },
         onLongPress,
     ) {
         if (isWide) {
@@ -762,11 +756,11 @@ internal fun TileBlock(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.fillMaxSize().padding(start = 14.dp, end = 12.dp),
             ) {
-                TileDot(tile, state, icon, glass, 44.dp, isFilled)
+                TileDot(tile, state, icon, glass, 44.dp, on)
                 Spacer(Modifier.width(11.dp))
                 TileText(
                     state,
-                    ink(state, isFilled, glass),
+                    ink(state, on, glass),
                     Modifier.weight(1f),
                     onNameClick,
                 )
@@ -774,7 +768,7 @@ internal fun TileBlock(
         } else {
             SmallTileContent(
                 iconProvider = { load(icon) },
-                color = ink(state, isFilled, glass),
+                color = ink(state, on, glass),
                 modifier = Modifier.align(Alignment.Center),
                 size = { 27.dp },
             )
@@ -820,14 +814,16 @@ private fun TileDot(
     icon: IconProvider,
     glass: HenshinGlass,
     size: Dp,
-    isOnAccent: Boolean,
+    /** The colors of the tile it is in, if that shows the state already. */
+    around: TileColors? = null,
 ) {
     val haptics = LocalHapticFeedback.current
+    val colors = around ?: glass.onColors(tile.spec.spec)
     val ground by
         animateColorAsState(
             when {
-                isOnAccent -> Color.White.copy(alpha = .20f)
-                state.isOn -> glass.accent
+                around != null -> around.ink.copy(alpha = .12f)
+                state.isOn -> colors.ground
                 else -> glass.well
             },
             label = "dot",
@@ -851,7 +847,7 @@ private fun TileDot(
     ) {
         SmallTileContent(
             iconProvider = { load(icon) },
-            color = ink(state, state.isOn, glass),
+            color = ink(state, colors.takeIf { state.isOn }, glass),
             size = { size * .52f },
         )
     }
@@ -1014,9 +1010,9 @@ private fun LinkLine(
         open,
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxSize()) {
-            TileDot(tile, state, icon, glass, 42.dp, isOnAccent = false)
+            TileDot(tile, state, icon, glass, 42.dp)
             Spacer(Modifier.width(9.dp))
-            TileText(state, ink(state, false, glass), Modifier.weight(1f), open)
+            TileText(state, ink(state, null, glass), Modifier.weight(1f), open)
         }
     }
 }
@@ -1030,7 +1026,9 @@ private fun LinkDot(
     blockId: String?,
 ) {
     val (state, icon) = rememberTileState(tile)
-    val ground by animateColorAsState(if (state.isOn) glass.accent else glass.well, label = "dot")
+    val colors = glass.onColors(tile.spec.spec)
+    val ground by
+        animateColorAsState(if (state.isOn) colors.ground else glass.well, label = "dot")
     val open = blockId?.let { id -> expansion?.let { { it.open(id) } } }
     TileButton(
         tile,
@@ -1047,7 +1045,7 @@ private fun LinkDot(
     ) {
         SmallTileContent(
             iconProvider = { load(icon) },
-            color = ink(state, state.isOn, glass),
+            color = ink(state, colors.takeIf { state.isOn }, glass),
             modifier = Modifier.align(Alignment.Center),
             size = { size * .52f },
         )
@@ -1097,7 +1095,7 @@ private fun MediaBlock(
     val interaction = remember { MutableInteractionSource() }
     Expandable(
         expandable = open,
-        controller = rememberExpandableController(color = { glass.block }, shape = glass.shape),
+        controller = rememberExpandableController(color = { glass.idle }, shape = glass.shape),
         modifier = Modifier.fillMaxSize().block(glass),
         useModifierBasedImplementation = true,
         defaultMinSize = false,
