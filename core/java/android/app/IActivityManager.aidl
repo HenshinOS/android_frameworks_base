@@ -1066,4 +1066,25 @@ interface IActivityManager {
      * Unregisters the listener previously registered for ANR warning.
      */
     void unregisterAnrWarningListener(in IAnrWarningCallback callback);
+
+    /** @hide */
+    String getSpoofTrickyStoreTarget();
+
+    /** @hide */
+    String getSpoofTrickyStoreKeyBox();
+
+    /** @hide */
+    String getSpoofTrickyStorePatch();
+
+    /** @hide */
+    Bundle getDuckRkpState();
+
+    /** @hide */
+    void setDuckRkpEnabled(boolean enabled);
+
+    /** @hide */
+    void provisionDuckRkp();
+
+    /** @hide */
+    void setDuckRkpImportedKeybox(String keybox);
 }

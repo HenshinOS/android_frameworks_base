@@ -3683,6 +3683,14 @@ public final class SystemServer implements Dumpable {
         }
         t.traceEnd();
 
+        t.traceBegin("StartHenshinRkpController");
+        try {
+            com.android.server.security.rkp.HenshinRkpController.init(context);
+        } catch (Throwable e) {
+            reportWtf("starting Henshin RKP controller", e);
+        }
+        t.traceEnd();
+
         t.traceEnd(); // startOtherServices
     }
 

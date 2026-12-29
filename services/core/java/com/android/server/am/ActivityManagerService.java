@@ -21239,4 +21239,98 @@ public class ActivityManagerService extends IActivityManager.Stub
         mAnrWarningController.notifyAnrWarning(
                 uid, anrId, errorId, anrType, consumedTimeMs, timeoutMs, description);
     }
+
+    private void enforceDuckRkpPermission() {
+        mContext.enforceCallingOrSelfPermission(
+                android.Manifest.permission.WRITE_SECURE_SETTINGS,
+                "Device RKP requires WRITE_SECURE_SETTINGS");
+        if (UserHandle.getUserId(Binder.getCallingUid()) != UserHandle.USER_SYSTEM) {
+            throw new SecurityException("Device RKP is managed by the system user");
+        }
+    }
+
+    private void enforceTrickyStoreReadPermission() {
+        if (Binder.getCallingUid() == Process.SYSTEM_UID) {
+            return;
+        }
+        mContext.enforceCallingOrSelfPermission(
+                android.Manifest.permission.WRITE_SECURE_SETTINGS,
+                "Keybox configuration requires WRITE_SECURE_SETTINGS");
+    }
+
+    @Override
+    public String getSpoofTrickyStoreTarget() {
+        enforceTrickyStoreReadPermission();
+        com.android.server.security.rkp.HenshinRkpController rkp =
+                com.android.server.security.rkp.HenshinRkpController.getInstance();
+        return rkp != null ? rkp.getTargets() : null;
+    }
+
+    @Override
+    public String getSpoofTrickyStoreKeyBox() {
+        enforceTrickyStoreReadPermission();
+        com.android.server.security.rkp.HenshinRkpController rkp =
+                com.android.server.security.rkp.HenshinRkpController.getInstance();
+        return rkp != null ? rkp.getKeybox() : null;
+    }
+
+    @Override
+    public String getSpoofTrickyStorePatch() {
+        enforceTrickyStoreReadPermission();
+        com.android.server.security.rkp.HenshinRkpController rkp =
+                com.android.server.security.rkp.HenshinRkpController.getInstance();
+        return rkp != null ? rkp.getPatch() : null;
+    }
+
+    @Override
+    public Bundle getDuckRkpState() {
+        enforceDuckRkpPermission();
+        final long token = Binder.clearCallingIdentity();
+        try {
+            com.android.server.security.rkp.HenshinRkpController rkp =
+                    com.android.server.security.rkp.HenshinRkpController.getInstance();
+            return rkp != null ? rkp.getState() : new Bundle();
+        } finally {
+            Binder.restoreCallingIdentity(token);
+        }
+    }
+
+    @Override
+    public void setDuckRkpEnabled(boolean enabled) {
+        enforceDuckRkpPermission();
+        final long token = Binder.clearCallingIdentity();
+        try {
+            com.android.server.security.rkp.HenshinRkpController rkp =
+                    com.android.server.security.rkp.HenshinRkpController.getInstance();
+            if (rkp != null) rkp.setEnabled(enabled);
+        } finally {
+            Binder.restoreCallingIdentity(token);
+        }
+    }
+
+    @Override
+    public void provisionDuckRkp() {
+        enforceDuckRkpPermission();
+        final long token = Binder.clearCallingIdentity();
+        try {
+            com.android.server.security.rkp.HenshinRkpController rkp =
+                    com.android.server.security.rkp.HenshinRkpController.getInstance();
+            if (rkp != null) rkp.provision();
+        } finally {
+            Binder.restoreCallingIdentity(token);
+        }
+    }
+
+    @Override
+    public void setDuckRkpImportedKeybox(String keybox) {
+        enforceDuckRkpPermission();
+        final long token = Binder.clearCallingIdentity();
+        try {
+            com.android.server.security.rkp.HenshinRkpController rkp =
+                    com.android.server.security.rkp.HenshinRkpController.getInstance();
+            if (rkp != null) rkp.setImportedKeybox(keybox);
+        } finally {
+            Binder.restoreCallingIdentity(token);
+        }
+    }
 }
