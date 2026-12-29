@@ -4921,7 +4921,8 @@ class Transition implements BLASTSyncEngine.TransactionReadyListener {
                     .setName(name)
                     .setOpaque(wc.fillsParent())
                     .setParent(wc.getSurfaceControl())
-                    .setSecure(screenshotBuffer.containsSecureLayers())
+                    .setSecure(!mWmService.getDisableSecureWindows()
+                            && screenshotBuffer.containsSecureLayers())
                     .setCallsite("Transition.ScreenshotSync")
                     .setBLASTLayer()
                     .build();
