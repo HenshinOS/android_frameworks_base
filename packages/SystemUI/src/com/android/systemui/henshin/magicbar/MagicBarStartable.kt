@@ -467,7 +467,11 @@ constructor(
         val hideLand = Settings.Secure.getInt(r, MagicBarSettings.KEY_HIDE_LANDSCAPE, 1) != 0
         val islandAlwaysOn = Settings.Secure.getInt(r, MagicBarSettings.KEY_ISLAND_ALWAYS_ON, 0) != 0
         val islandLengthDp =
-            Settings.Secure.getInt(r, MagicBarSettings.KEY_ISLAND_LENGTH_DP, 0)
+            Settings.Secure.getInt(
+                    r,
+                    MagicBarSettings.KEY_ISLAND_LENGTH_DP,
+                    MagicBarSettings.DEFAULT_ISLAND_LENGTH_DP,
+                )
                 .coerceIn(MagicBarSettings.MIN_ISLAND_LENGTH_DP, MagicBarSettings.MAX_ISLAND_LENGTH_DP)
         val chargingPersistent = Settings.Secure.getInt(r, MagicBarSettings.KEY_CHARGING_PERSISTENT, 0) != 0
         currentMode = mode

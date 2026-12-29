@@ -169,7 +169,7 @@ data class MagicBarSettings(
     val nowBarBatteryTempAlwaysOn: Boolean = false,
     val hideInLandscape: Boolean = true,
     val islandAlwaysOn: Boolean = false,
-    val islandLengthDp: Int = 0,
+    val islandLengthDp: Int = DEFAULT_ISLAND_LENGTH_DP,
     val chargingPersistent: Boolean = false,
     val categoryOverrides: Map<MagicBarCategory, Boolean> = emptyMap(),
     val disabledPackages: Set<String> = emptySet(),
@@ -195,8 +195,9 @@ data class MagicBarSettings(
         const val KEY_CHARGING_PERSISTENT = "henshin_magic_bar_charging_persistent"
         const val KEY_DISABLED_PACKAGES = "henshin_magic_bar_disabled_pkgs"
 
-        const val MIN_ISLAND_LENGTH_DP = -12
-        const val MAX_ISLAND_LENGTH_DP = 60
+        const val MIN_ISLAND_LENGTH_DP = 19
+        const val MAX_ISLAND_LENGTH_DP = 75
+        const val DEFAULT_ISLAND_LENGTH_DP = 53
 
         val Default = MagicBarSettings()
     }

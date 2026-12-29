@@ -317,8 +317,8 @@ private fun DynamicIslandHostContent(
     val compactTopY = geo.topY
 
     // Edge padding keeps icons anchored close to the left and right curves of the capsule.
-    val edgePadDp = (10f + if (lenDp < 0) lenDp * 0.3f else 0f).coerceIn(6f, 10f).dp
-    val centerGapDp = cutoutWidthDp + if (lenDp < 0) 4.dp else 10.dp
+    val edgePadDp = 10.dp
+    val centerGapDp = cutoutWidthDp + 10.dp
     val maxSafeWidthDp = (screenWidthDp - 24.dp).coerceAtLeast(140.dp)
 
     var leadingWidthPx by remember { mutableIntStateOf(0) }
@@ -346,9 +346,8 @@ private fun DynamicIslandHostContent(
                     82.dp
                 }
             val naturalDp = measuredSumDp + centerGapDp + (edgePadDp * 2)
-            val addedDp = if (lenDp > 0) lenDp.dp else 0.dp
             val minSafeDp = (measuredSumDp + cutoutWidthDp + 16.dp).coerceAtLeast(cutoutWidthDp + 32.dp)
-            (naturalDp + addedDp).coerceIn(minSafeDp, maxSafeWidthDp)
+            (naturalDp + lenDp.dp).coerceIn(minSafeDp, maxSafeWidthDp)
         }
 
     // Track expand/collapse vs live length slider dragging so slider feels 1:1 instantaneous.
