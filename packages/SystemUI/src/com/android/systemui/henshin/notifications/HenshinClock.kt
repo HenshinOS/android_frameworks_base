@@ -27,6 +27,7 @@ import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -35,12 +36,14 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.android.systemui.henshin.volume.HenshinGlass
+import com.android.systemui.res.R
 import java.text.SimpleDateFormat
 import java.util.Date
 
 /**
  * Visually continues the status bar clock down into the shade. The clock moves first, then grows;
- * the day and date follow below it.
+ * the day and date follow below it, with the [count] of the notifications, which has a line of its
+ * own if the clock [isNarrow].
  */
 @Composable
 fun HenshinClock(
@@ -50,6 +53,8 @@ fun HenshinClock(
     pull: () -> Float,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    count: Int = 0,
+    isNarrow: Boolean = false,
 ) {
     val context = LocalContext.current
     val locale = LocalConfiguration.current.locales[0]
@@ -102,8 +107,15 @@ fun HenshinClock(
                 },
             )
         }
+        val day = date.format(now)
         Text(
-            date.format(now),
+            if (count > 0) {
+                day +
+                    (if (isNarrow) "\n" else " · ") +
+                    pluralStringResource(R.plurals.henshin_notifications, count, count)
+            } else {
+                day
+            },
             glass.soft,
             15.sp,
             FontWeight.Medium,
@@ -112,6 +124,7 @@ fun HenshinClock(
                 alpha = part
                 translationY = -(1f - part) * 28.dp.toPx()
             },
+            lines = 2,
         )
     }
 }
@@ -134,6 +147,7 @@ private fun Text(
     size: TextUnit,
     weight: FontWeight,
     modifier: Modifier,
+    lines: Int = 1,
 ) =
     BasicText(
         text,
@@ -146,6 +160,6 @@ private fun Text(
                 letterSpacing = 0.sp,
             ),
         color = { color },
-        maxLines = 1,
+        maxLines = lines,
         overflow = TextOverflow.Ellipsis,
     )

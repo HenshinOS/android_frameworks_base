@@ -40,6 +40,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.android.compose.animation.Expandable
@@ -51,6 +52,9 @@ import com.android.systemui.henshin.volume.HenshinGlass
 import com.android.systemui.res.R
 
 private val BUTTON = 52.dp
+
+/** As the buttons above the controls. */
+private val TOOLBAR_BUTTON = 42.dp
 
 /** The room, which the notifications leave for the buttons above the navigation bar. */
 val HENSHIN_DOCK = BUTTON + 24.dp
@@ -67,6 +71,7 @@ fun HenshinDock(
     modifier: Modifier = Modifier,
     isStacked: Boolean = false,
     pull: () -> Float = { 1f },
+    onQuickSettings: () -> Unit = {},
 ) {
     val modifier =
         modifier.graphicsLayer {
@@ -85,8 +90,9 @@ fun HenshinDock(
             AnimatedVisibility(viewModel.canClear, enter = fadeIn(), exit = fadeOut()) {
                 ClearButton(glass, onClear)
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 HistoryButton(viewModel, glass)
+                QuickSettingsButton(glass, onQuickSettings)
                 SettingsButton(viewModel, glass)
             }
         }
@@ -155,17 +161,47 @@ private fun SettingsButton(viewModel: HenshinNotificationsViewModel, glass: Hens
         viewModel::openSettings,
     )
 
+/** Leads to the controls, beside the clock. */
+@Composable
+fun HenshinQuickSettingsButton(
+    glass: HenshinGlass,
+    onClick: () -> Unit,
+    pull: () -> Float,
+    modifier: Modifier = Modifier,
+) {
+    Box(
+        modifier.graphicsLayer {
+            val part = ((pull() - .55f) / .45f).coerceIn(0f, 1f)
+            alpha = part
+            translationY = -(1f - part) * 28.dp.toPx()
+        }
+    ) {
+        QuickSettingsButton(glass, onClick, TOOLBAR_BUTTON)
+    }
+}
+
+@Composable
+private fun QuickSettingsButton(glass: HenshinGlass, onClick: () -> Unit, size: Dp = BUTTON) =
+    RoundButton(
+        R.drawable.ic_henshin_controls,
+        R.string.accessibility_desc_quick_settings,
+        glass,
+        { onClick() },
+        size,
+    )
+
 @Composable
 private fun RoundButton(
     @DrawableRes icon: Int,
     @StringRes label: Int,
     glass: HenshinGlass,
     onClick: (Expandable) -> Unit,
+    size: Dp = BUTTON,
 ) {
     val name = stringResource(label)
     Expandable(
         controller = rememberExpandableController(color = { glass.block }, shape = glass.shape),
-        modifier = Modifier.size(BUTTON).block(glass),
+        modifier = Modifier.size(size).block(glass),
         useModifierBasedImplementation = true,
         defaultMinSize = false,
     ) { source ->

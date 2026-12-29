@@ -35,6 +35,9 @@ constructor(
     val canClear: Boolean by
         notifications.hasClearableNotifications.hydratedStateOf(initialValue = false)
 
+    /** How many there are, those in groups too. */
+    val count: Int by notifications.allNotificationsCount.hydratedStateOf(initialValue = 0)
+
     private val hasLasting: Boolean by
         notifications.hasNonClearableSilentNotifications.hydratedStateOf(initialValue = false)
 

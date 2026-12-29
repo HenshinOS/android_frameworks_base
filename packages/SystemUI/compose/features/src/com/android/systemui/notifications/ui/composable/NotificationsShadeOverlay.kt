@@ -80,6 +80,7 @@ import com.android.systemui.henshin.notifications.HenshinDock
 import com.android.systemui.henshin.notifications.HenshinEmpty
 import com.android.systemui.henshin.notifications.HenshinNotificationsViewModel
 import com.android.systemui.henshin.notifications.HenshinPlayer
+import com.android.systemui.henshin.notifications.HenshinQuickSettingsButton
 import com.android.systemui.henshin.shade.pullPlayer
 import com.android.systemui.henshin.shade.rememberPanelPull
 import com.android.systemui.henshin.volume.HenshinGlass
@@ -225,8 +226,8 @@ constructor(
                             else ChipHighlightModel.Strong,
                         quickSettingsHighlight = headerViewModel.inactiveChipHighlight,
                         showClock = !isFullWidth && !isWide,
-                        // The date is beside the large clock.
-                        showCarrierInsteadOfDate = isHenshin && (isFullWidth || isWide),
+                        // The large clock has the date, and the controls have the status.
+                        hasStatus = !(isHenshin && (isFullWidth || isWide)),
                         // The time leaves this place first.
                         startAlpha = { if (isHenshin) (pull() - .55f) / .45f else 1f },
                         modifier = Modifier.element(NotificationsShade.Elements.StatusBar),
@@ -370,6 +371,8 @@ constructor(
                     pull,
                     onClick = clock::onClockClicked,
                     modifier.element(NotificationsShade.Elements.Clock),
+                    count = viewModel.count,
+                    isNarrow = isWide,
                 )
             }
         val clear = { viewModel.clear(stackScrollView.get()) }
@@ -407,6 +410,7 @@ constructor(
                             Modifier.element(NotificationsShade.Elements.Dock),
                             isStacked = true,
                             pull,
+                            onQuickSettings = clock::onSystemIconChipClicked,
                         )
                     }
                 }
@@ -424,7 +428,16 @@ constructor(
                     time(
                         Modifier.padding(top = top)
                             .onSizeChanged { onClockHeight(it.height) }
-                            .padding(start = 24.dp, top = 10.dp, bottom = 6.dp)
+                            // The end is for the button.
+                            .padding(start = 24.dp, top = 10.dp, end = 78.dp, bottom = 6.dp)
+                    )
+                    HenshinQuickSettingsButton(
+                        glass,
+                        clock::onSystemIconChipClicked,
+                        pull,
+                        Modifier.align(Alignment.TopEnd)
+                            .padding(top = top + 16.dp, end = 24.dp)
+                            .element(NotificationsShade.Elements.QuickSettings),
                     )
                 }
                 if (viewModel.isEmpty) empty(Modifier.align(Alignment.Center))
@@ -450,6 +463,7 @@ object NotificationsShade {
         val HenshinPanel = ElementKey("NotificationsShadeOverlayHenshinPanel")
         val StatusBar = ElementKey("NotificationsShadeOverlayStatusBar")
         val Clock = ElementKey("NotificationsShadeOverlayClock")
+        val QuickSettings = ElementKey("NotificationsShadeOverlayQuickSettings")
         val Dock = ElementKey("NotificationsShadeOverlayDock")
         val Empty = ElementKey("NotificationsShadeOverlayEmpty")
     }

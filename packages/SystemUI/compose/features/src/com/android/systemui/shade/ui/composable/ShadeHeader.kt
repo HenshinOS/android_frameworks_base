@@ -377,7 +377,7 @@ fun ContentScope.ExpandedShadeHeader(
 
 /**
  * The status bar that appears above both the Notifications and Quick Settings shade overlays when
- * overlay shade is enabled.
+ * overlay shade is enabled. Without [hasStatus] only the privacy chip is left of it.
  */
 @Composable
 fun ContentScope.OverlayShadeHeader(
@@ -387,6 +387,7 @@ fun ContentScope.OverlayShadeHeader(
     showClock: Boolean,
     modifier: Modifier = Modifier,
     showCarrierInsteadOfDate: Boolean = false,
+    hasStatus: Boolean = true,
     startAlpha: () -> Float = { 1f },
 ) {
     val horizontalPadding =
@@ -407,6 +408,7 @@ fun ContentScope.OverlayShadeHeader(
                         alpha = startAlpha().coerceIn(0f, 1f)
                     }
             ) {
+                if (!hasStatus) return@Box
                 ShadeHighlightChip(
                     backgroundColor =
                         if (showCarrierInsteadOfDate) Color.Transparent
@@ -448,39 +450,42 @@ fun ContentScope.OverlayShadeHeader(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.layoutId(ShadeHeader.LayoutId.EndContent),
             ) {
-                ShadeHighlightChip(
-                    backgroundColor = quickSettingsHighlight.backgroundColor,
-                    hoverBackgroundColor = quickSettingsHighlight.hoverBackgroundColor,
-                    onClick = viewModel::onSystemIconChipClicked,
-                    clickTargetModifier =
-                        Modifier.fillMaxHeight().padding(horizontal = horizontalPadding),
-                    modifier =
-                        Modifier.bouncy(
-                            isEnabled = viewModel.animateSystemIconChipBounce,
-                            onBoundsChange = { bounds ->
-                                viewModel.onDualShadeEducationElementBoundsChange(
-                                    element = DualShadeEducationElement.QuickSettings,
-                                    bounds = bounds,
-                                )
-                            },
-                        ),
-                ) {
-                    val paddingEnd = with(LocalDensity.current) { 3.sp.toDp() }
-                    StatusIcons(
-                        viewModel = viewModel,
-                        useExpandedFormat = false,
-                        modifier = Modifier.padding(end = paddingEnd).weight(1f, fill = false),
-                        foregroundColor = quickSettingsHighlight.foregroundColor.toArgb(),
-                        backgroundColor = quickSettingsHighlight.backgroundColor.toArgb(),
-                    )
-                    BatteryInfo(
-                        viewModel = viewModel,
-                        showIcon = true,
-                        useExpandedFormat = false,
-                        chipHighlightModel = quickSettingsHighlight,
-                    )
+                if (hasStatus) {
+                    ShadeHighlightChip(
+                        backgroundColor = quickSettingsHighlight.backgroundColor,
+                        hoverBackgroundColor = quickSettingsHighlight.hoverBackgroundColor,
+                        onClick = viewModel::onSystemIconChipClicked,
+                        clickTargetModifier =
+                            Modifier.fillMaxHeight().padding(horizontal = horizontalPadding),
+                        modifier =
+                            Modifier.bouncy(
+                                isEnabled = viewModel.animateSystemIconChipBounce,
+                                onBoundsChange = { bounds ->
+                                    viewModel.onDualShadeEducationElementBoundsChange(
+                                        element = DualShadeEducationElement.QuickSettings,
+                                        bounds = bounds,
+                                    )
+                                },
+                            ),
+                    ) {
+                        val paddingEnd = with(LocalDensity.current) { 3.sp.toDp() }
+                        StatusIcons(
+                            viewModel = viewModel,
+                            useExpandedFormat = false,
+                            modifier = Modifier.padding(end = paddingEnd).weight(1f, fill = false),
+                            foregroundColor = quickSettingsHighlight.foregroundColor.toArgb(),
+                            backgroundColor = quickSettingsHighlight.backgroundColor.toArgb(),
+                        )
+                        BatteryInfo(
+                            viewModel = viewModel,
+                            showIcon = true,
+                            useExpandedFormat = false,
+                            chipHighlightModel = quickSettingsHighlight,
+                        )
+                    }
                 }
-                if (!groupedPrivacyChip() && viewModel.isPrivacyChipVisible) {
+                // The icons, which would show the use of the microphone, are not there either.
+                if ((!groupedPrivacyChip() || !hasStatus) && viewModel.isPrivacyChipVisible) {
                     Box(
                         modifier = Modifier.fillMaxHeight().padding(horizontal = horizontalPadding)
                     ) {

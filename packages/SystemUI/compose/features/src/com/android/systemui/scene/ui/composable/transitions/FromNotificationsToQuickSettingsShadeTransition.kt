@@ -9,6 +9,7 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import com.android.compose.animation.scene.Edge
 import com.android.compose.animation.scene.TransitionBuilder
+import com.android.systemui.henshin.glass.HenshinCards
 import com.android.systemui.notifications.ui.composable.NotificationsShade
 import com.android.systemui.qs.ui.composable.QuickSettingsShade
 
@@ -21,8 +22,11 @@ fun TransitionBuilder.notificationsToQuickSettingsShadeTransition() {
     translate(NotificationsShade.Elements.Panel, Edge.Start)
     translate(NotificationsShade.Elements.HenshinPanel, Edge.Start)
     translate(NotificationsShade.Elements.Clock, Edge.Start)
+    translate(NotificationsShade.Elements.QuickSettings, Edge.Start)
     translate(NotificationsShade.Elements.Dock, Edge.Start)
     translate(NotificationsShade.Elements.Empty, Edge.Start)
     translate(QuickSettingsShade.Elements.Panel, Edge.End)
     translate(QuickSettingsShade.Elements.HenshinPanel, Edge.End)
+    // The notifications of HenshinOS have no status that this one could take the place of.
+    if (HenshinCards.isOn) fade(QuickSettingsShade.Elements.StatusBar)
 }

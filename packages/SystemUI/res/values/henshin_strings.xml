@@ -50,4 +50,9 @@
     <string name="henshin_template_classic">Classic</string>
     <string name="henshin_template_bars">Bars</string>
     <string name="henshin_template_compact">Compact</string>
+    <!-- Below the clock of the notifications, after the date [CHAR LIMIT=24] -->
+    <plurals name="henshin_notifications">
+        <item quantity="one">%d notification</item>
+        <item quantity="other">%d notifications</item>
+    </plurals>
 </resources>
