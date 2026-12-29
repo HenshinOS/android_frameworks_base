@@ -344,15 +344,24 @@ data class ControlsLayout(val blocks: List<ControlBlock>, val columns: Int = COL
      */
     fun wide(left: Int = COLUMNS): ControlsLayout {
         val (large, tiles) = inOrder().partition { it.id in SPECIAL }
-        val free =
-            large.fold(emptyList<ControlBlock>()) { done, block ->
-                // A slider that stands is slim and as long as three tiles, so that it has room.
-                val size = if (block.isStanding) SLIM else block.size
-                done + done.firstGap(block.id, size, width = left)
-            }
-        val placed = if (free.rows() > SLIM.height) large.inThreeLines(left) ?: free else free
+        // A slider that stands is slim and as long as three tiles, so that it has room.
+        val free = large.inGaps(left) { if (it.isStanding) SLIM else it.size }
+        val placed =
+            if (free.rows() <= SLIM.height) free
+            else
+                large.inThreeLines(left)
+                    // Bars side by side need one line of tiles less than above each other.
+                    ?: large
+                        .inGaps(left) { if (it.isStanding) SLIM else if (it.isSlider) HALF else it.size }
+                        .takeIf { it.rows() <= SLIM.height }
+                    // Whatever the user made as high as this does not fit, unless it stands.
+                    ?: large
+                        .map { if (it.isSlider) it.copy(size = SLIM) else it }
+                        .inThreeLines(left)
+                    ?: free
+        val full = placed.withSlidersAtEnd(left).filled(left).withEvenBars(left)
         val all =
-            tiles.fold(placed.filled(left)) { done, tile ->
+            tiles.fold(full) { done, tile ->
                 val size = tile.size.copy(height = CELL)
                 val right = done.firstGap(tile.id, size, from = left)
                 val other = done.firstGap(tile.id, size, width = left)
@@ -360,6 +369,12 @@ data class ControlsLayout(val blocks: List<ControlBlock>, val columns: Int = COL
             }
         return ControlsLayout(all, left + COLUMNS)
     }
+
+    private fun List<ControlBlock>.inGaps(
+        width: Int,
+        size: (ControlBlock) -> ControlSize,
+    ): List<ControlBlock> =
+        fold(emptyList()) { done, block -> done + done.firstGap(block.id, size(block), width = width) }
 
     /**
      * The sliders that stand on the side where the user has them, and the cards above each other in
@@ -401,6 +416,42 @@ data class ControlsLayout(val blocks: List<ControlBlock>, val columns: Int = COL
             val full = broad.copy(size = broad.size.copy(height = height - card.y))
             val isFree = done.none { it.id != card.id && it.overlaps(full) }
             done.map { if (it.id == card.id) (if (isFree) full else broad) else it }
+        }
+    }
+
+    /** Standing sliders right of a card go to the end, so that the card can fill the rest. */
+    private fun List<ControlBlock>.withSlidersAtEnd(width: Int): List<ControlBlock> {
+        val from = filter { !it.isStanding }.maxOfOrNull { it.right } ?: return this
+        val last = filter { it.isStanding && it.x >= from }
+        if (last.isEmpty() || none { it.isFlexible }) return this
+        val way = width - last.maxOf { it.right }
+        val ids = last.map { it.id }.toSet()
+        return map { if (it.id in ids) it.copy(x = it.x + way) else it }
+    }
+
+    /** Sliders that lie take the room right of them, and share it if they are beside each other. */
+    private fun List<ControlBlock>.withEvenBars(width: Int): List<ControlBlock> {
+        val lines =
+            filter { it.isSlider && !it.isStanding }
+                .groupBy { it.y to it.size.height }
+                .values
+        return lines.fold(this) { done, line ->
+            val bars = line.sortedBy { it.x }
+            val from = bars.first().x
+            val height = bars.first().size.height
+            val room = bars.first().copy(size = ControlSize(width - from, height))
+            val ids = bars.map { it.id }.toSet()
+            if (done.any { it.id !in ids && it.overlaps(room) }) return@fold done
+            fun edge(i: Int) = from + (width - from) * i / bars.size
+            done.map { block ->
+                val i = bars.indexOfFirst { it.id == block.id }
+                if (i < 0) block
+                else
+                    block.copy(
+                        x = edge(i),
+                        size = block.size.copy(width = edge(i + 1) - edge(i)),
+                    )
+            }
         }
     }
 
@@ -532,6 +583,8 @@ data class ControlsLayout(val blocks: List<ControlBlock>, val columns: Int = COL
             )
         private val BAR = ControlSize(12, 2)
         private val SLIM = ControlSize(2, 3 * CELL)
+        /** A bar, which has room for another one beside it. */
+        private val HALF = ControlSize(2 * CELL, CELL)
         private val CARD =
             listOf(
                 ControlSize(8, 6),
