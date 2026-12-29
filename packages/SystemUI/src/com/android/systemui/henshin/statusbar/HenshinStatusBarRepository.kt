@@ -68,6 +68,12 @@ constructor(@Application scope: CoroutineScope, settings: SecureSettingsReposito
             .intSetting(StatusBarTuning.KEY_UNIFIED_CLUSTER, UnifiedClusterMode.Off.value)
             .map { UnifiedClusterMode.from(it) }
 
+    private val clusterSizeFlow: Flow<Int> =
+        settings.intSetting(
+            StatusBarTuning.KEY_CLUSTER_SIZE_DP,
+            StatusBarTuning.DEFAULT_CLUSTER_SIZE_DP,
+        )
+
     /** Combined live tuning settings, published eagerly to [HenshinStatusBarTuningState]. */
     val tuning: StateFlow<StatusBarTuning> =
         combine(
@@ -86,7 +92,8 @@ constructor(@Application scope: CoroutineScope, settings: SecureSettingsReposito
                     Quad(side, top, sysSpacing, notifSpacing)
                 },
                 unifiedClusterFlow,
-            ) { first, second, clusterMode ->
+                clusterSizeFlow,
+            ) { first, second, clusterMode, clusterSize ->
                 StatusBarTuning(
                         coloredNotifIcons = first.a,
                         dualStatusBar = first.b,
@@ -97,6 +104,7 @@ constructor(@Application scope: CoroutineScope, settings: SecureSettingsReposito
                         systemIconSpacingDp = second.c,
                         notifIconSpacingDp = second.d,
                         unifiedClusterMode = clusterMode,
+                        clusterSizeDp = clusterSize,
                     )
                     .clamped()
             }

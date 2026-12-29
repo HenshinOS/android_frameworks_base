@@ -322,7 +322,7 @@ public class PhoneStatusBarView extends FrameLayout {
             layoutParams.height = mStatusBarHeight - waterfallTopInset;
             setLayoutParams(layoutParams);
         }
-        updateSystemIconsContainerHeight();
+        updateSystemIconsContainerHeight(row1Height, density);
         updateDualRowLayout(dualActive, row1Height, row2Height);
         updatePaddings();
     }
@@ -391,11 +391,16 @@ public class PhoneStatusBarView extends FrameLayout {
         }
     }
 
-    private void updateSystemIconsContainerHeight() {
+    private void updateSystemIconsContainerHeight(int row1Height, float density) {
         View systemIconsContainer = findViewById(R.id.system_icons);
         ViewGroup.LayoutParams layoutParams = systemIconsContainer.getLayoutParams();
         int newSystemIconsHeight =
                 getResources().getDimensionPixelSize(R.dimen.status_bar_icon_container_height);
+        if (mHenshinTuning.isUnifiedClusterActive(mHenshinStyle)) {
+            // The cluster may be taller than the icons beside it.
+            newSystemIconsHeight = Math.max(newSystemIconsHeight,
+                    mHenshinTuning.clusterHeightPx(row1Height, density));
+        }
         if (layoutParams.height != newSystemIconsHeight) {
             layoutParams.height = newSystemIconsHeight;
             systemIconsContainer.setLayoutParams(layoutParams);

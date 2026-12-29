@@ -718,6 +718,7 @@ private fun BatteryInfo(
                     viewModel.batteryViewModelFactory.create()
                 }
             val snapshot by HenshinUnifiedStatusState.snapshot.collectAsStateWithLifecycle()
+            val tuning by HenshinStatusBarTuningState.tuning.collectAsStateWithLifecycle()
             UnifiedStatusCluster(
                 mode = clusterMode,
                 viewModel = battery,
@@ -726,6 +727,7 @@ private fun BatteryInfo(
                 showPercent =
                     battery.isBatteryPercentSettingEnabled ||
                         battery.isBatteryPercentInsideIconSettingEnabled,
+                sizeDp = tuning.clusterSizeDp,
             )
         }
         if (!showCluster || useExpandedFormat) {

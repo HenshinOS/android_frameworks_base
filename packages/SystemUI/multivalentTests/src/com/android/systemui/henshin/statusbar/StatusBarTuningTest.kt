@@ -112,6 +112,19 @@ class StatusBarTuningTest {
     }
 
     @Test
+    fun clusterHeightPx_followsSizeUntilTheRowIsTooLow() {
+        val def = StatusBarTuning.Default
+        // A row of 34dp holds the default size.
+        assertEquals(56, def.clusterHeightPx(row1HeightPx = 68, density = 2f))
+        // A row of 28dp, as in landscape, keeps 1dp free above and below.
+        assertEquals(52, def.clusterHeightPx(row1HeightPx = 56, density = 2f))
+        assertEquals(0, def.clusterHeightPx(row1HeightPx = 0, density = 2f))
+
+        assertEquals(20, def.copy(clusterSizeDp = 0).clamped().clusterSizeDp)
+        assertEquals(32, def.copy(clusterSizeDp = 99).clamped().clusterSizeDp)
+    }
+
+    @Test
     fun shouldUseAppIconForPackage_skipsSystemPackages() {
         assertFalse(StatusBarTuning.shouldUseAppIconForPackage(null))
         assertFalse(StatusBarTuning.shouldUseAppIconForPackage(""))

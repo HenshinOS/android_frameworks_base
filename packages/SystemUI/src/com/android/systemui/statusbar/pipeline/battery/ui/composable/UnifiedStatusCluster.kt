@@ -11,8 +11,8 @@ import android.graphics.Typeface
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
@@ -63,6 +63,9 @@ import kotlin.math.sin
  *
  * When charging, Wi-Fi / cellular labels stay visible while the battery arc turns green and a tiny
  * lightning bolt badge renders at the outer upper-right shoulder of the battery ring.
+ *
+ * [sizeDp] is the height of the ring. The cluster keeps its shape and gets smaller when the row
+ * around it is lower than that.
  */
 @Composable
 fun UnifiedStatusCluster(
@@ -71,6 +74,7 @@ fun UnifiedStatusCluster(
     snapshot: UnifiedStatusSnapshot,
     isDarkProvider: () -> IsAreaDark,
     showPercent: Boolean,
+    sizeDp: Int,
     modifier: Modifier = Modifier,
 ) {
     var bounds by remember { mutableStateOf(Rect()) }
@@ -122,20 +126,19 @@ fun UnifiedStatusCluster(
             }
         }
 
-        val widthDp =
+        // The measures the shapes are drawn in, before they are scaled to [sizeDp].
+        val shapeWidth =
             when (mode) {
-                UnifiedClusterMode.DuoPill -> if (isCharging) 59.dp else 56.dp
-                else -> if (isCharging) 25.dp else 22.dp
+                UnifiedClusterMode.DuoPill -> if (isCharging) 59f else 56f
+                else -> if (isCharging) 25f else RING_SIZE
             }
-        val heightDp =
-            when (mode) {
-                UnifiedClusterMode.DuoPill -> 23.dp
-                else -> 22.dp
-            }
+        val shapeHeight = if (mode == UnifiedClusterMode.DuoPill) 23f else RING_SIZE
 
         Canvas(
             modifier =
-                Modifier.width(widthDp).height(heightDp).sysuiResTag(BatteryViewModel.TEST_TAG),
+                Modifier.heightIn(max = (shapeHeight * sizeDp / RING_SIZE).dp)
+                    .aspectRatio(shapeWidth / shapeHeight, matchHeightConstraintsFirst = true)
+                    .sysuiResTag(BatteryViewModel.TEST_TAG),
             contentDescription = contentDesc,
         ) {
             when (mode) {
@@ -176,6 +179,8 @@ fun UnifiedStatusCluster(
         }
     }
 }
+
+private const val RING_SIZE = 22f
 
 private fun DrawScope.drawUnifiedOrb(
     isHalo: Boolean,

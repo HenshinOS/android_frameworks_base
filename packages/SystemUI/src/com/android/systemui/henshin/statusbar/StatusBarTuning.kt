@@ -27,6 +27,8 @@ data class StatusBarTuning(
     val notifIconSpacingDp: Int = 0,
     /** Unified status+battery cluster mode (0=Off, 1=OrbitalRing, 2=HenshinHalo, 3=DuoPill). */
     val unifiedClusterMode: UnifiedClusterMode = UnifiedClusterMode.Off,
+    /** Height of the unified cluster, in dp. The row of the status bar may hold less. */
+    val clusterSizeDp: Int = DEFAULT_CLUSTER_SIZE_DP,
 ) {
     fun clamped(): StatusBarTuning =
         copy(
@@ -40,11 +42,21 @@ data class StatusBarTuning(
                 topPaddingOffsetDp.coerceIn(MIN_TOP_OFFSET_DP, MAX_TOP_OFFSET_DP),
             systemIconSpacingDp = systemIconSpacingDp.coerceIn(MIN_SPACING_DP, MAX_SPACING_DP),
             notifIconSpacingDp = notifIconSpacingDp.coerceIn(MIN_SPACING_DP, MAX_SPACING_DP),
+            clusterSizeDp = clusterSizeDp.coerceIn(MIN_CLUSTER_SIZE_DP, MAX_CLUSTER_SIZE_DP),
         )
 
     /** True when the unified status+battery cluster replaces mobile/wifi/battery indicators. */
     fun isUnifiedClusterActive(style: StatusBarStyle): Boolean =
         style != StatusBarStyle.Oem && unifiedClusterMode != UnifiedClusterMode.Off
+
+    /**
+     * The height the unified cluster gets in a row of [row1HeightPx], in pixels. A low bar, as in
+     * landscape, keeps [CLUSTER_MARGIN_DP] free above and below it.
+     */
+    fun clusterHeightPx(row1HeightPx: Int, density: Float): Int =
+        minOf(clusterSizeDp * density, row1HeightPx - 2 * CLUSTER_MARGIN_DP * density)
+            .toInt()
+            .coerceAtLeast(0)
 
     /** Dual status bar collapses automatically to a single row in landscape. */
     fun isDualBarActive(isLandscape: Boolean): Boolean = dualStatusBar && !isLandscape
@@ -106,6 +118,7 @@ data class StatusBarTuning(
         const val KEY_SYSTEM_ICON_SPACING_DP = "henshin_sb_icon_spacing_dp"
         const val KEY_NOTIF_ICON_SPACING_DP = "henshin_sb_notif_spacing_dp"
         const val KEY_UNIFIED_CLUSTER = "henshin_sb_unified_cluster"
+        const val KEY_CLUSTER_SIZE_DP = "henshin_sb_cluster_size_dp"
 
         const val USE_STYLE_SIDE_PADDING = -1
         const val DEFAULT_DUAL_ROW2_HEIGHT_DP = 22
@@ -120,6 +133,10 @@ data class StatusBarTuning(
         const val MAX_TOP_OFFSET_DP = 8
         const val MIN_SPACING_DP = -2
         const val MAX_SPACING_DP = 8
+        const val DEFAULT_CLUSTER_SIZE_DP = 28
+        const val MIN_CLUSTER_SIZE_DP = 20
+        const val MAX_CLUSTER_SIZE_DP = 32
+        const val CLUSTER_MARGIN_DP = 1
 
         val Default = StatusBarTuning()
 

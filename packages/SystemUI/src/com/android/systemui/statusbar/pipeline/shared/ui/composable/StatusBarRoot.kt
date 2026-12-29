@@ -722,6 +722,7 @@ private fun addBatteryComposable(
                         showPercent =
                             viewModel.isBatteryPercentSettingEnabled ||
                                 viewModel.isBatteryPercentInsideIconSettingEnabled,
+                        sizeDp = tuning.clusterSizeDp,
                         modifier = Modifier.sysUiResTagContainer().wrapContentSize(),
                     )
                 } else {
