@@ -85,6 +85,9 @@ class BatteryInteractor @Inject constructor(
     /** @see [BatteryRepository.showBatteryPercentMode] */
     val showBatteryPercentMode: StateFlow<Int> = repo.showBatteryPercentMode
 
+    /** @see [BatteryRepository.perfMode] */
+    val perfMode: StateFlow<Int> = repo.perfMode
+
     // Mode == 1
     val showPercentInsideIcon: StateFlow<Boolean> =
         repo.showBatteryPercentMode

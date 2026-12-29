@@ -75,6 +75,11 @@ sealed interface BatteryColors {
             override val fill = Color(0xFFFFC917)
         }
 
+        data object Boost : LightTheme() {
+            override val glyph = Color.White
+            override val fill = Color(0xFF007AFF)
+        }
+
         companion object {
             private val lowAlphaBg = Color.Black.copy(alpha = 0.20f)
             private val highAlphaBg = Color.Black.copy(alpha = 0.55f)
@@ -109,6 +114,11 @@ sealed interface BatteryColors {
 
         data object PowerSave : DarkTheme() {
             override val fill = Color(0xFFFFC917)
+        }
+
+        data object Boost : DarkTheme() {
+            override val glyph = Color.White
+            override val fill = Color(0xFF0A84FF)
         }
 
         companion object {

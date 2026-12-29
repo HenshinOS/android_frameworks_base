@@ -21,6 +21,7 @@ import android.database.ContentObserver
 import android.os.Handler
 import android.os.Looper
 import android.os.UserHandle
+import android.provider.Settings
 import com.android.systemui.dagger.SysUISingleton
 import com.android.systemui.dagger.qualifiers.Application
 import com.android.systemui.dagger.qualifiers.Background
@@ -86,6 +87,9 @@ interface BatteryRepository {
      */
     val showBatteryPercentMode: StateFlow<Int>
 
+    /** [Settings.Global.henshin_perf_mode]: 0 Saver, 1 Balanced, 2 Boost. */
+    val perfMode: StateFlow<Int>
+
     companion object {
         const val ICON_STYLE_DEFAULT = 0
         const val ICON_STYLE_CIRCLE = 1
@@ -94,6 +98,10 @@ interface BatteryRepository {
         const val SHOW_PERCENT_HIDDEN = 0
         const val SHOW_PERCENT_INSIDE = 1
         const val SHOW_PERCENT_NEXT_TO = 2
+        const val PERF_MODE_KEY = "henshin_perf_mode"
+        const val PERF_MODE_SAVER = 0
+        const val PERF_MODE_BALANCED = 1
+        const val PERF_MODE_BOOST = 2
     }
 
     /**
@@ -373,6 +381,38 @@ constructor(
                 scope = scope,
                 started = SharingStarted.Lazily,
                 initialValue = BatteryRepository.SHOW_PERCENT_HIDDEN,
+            )
+
+
+    override val perfMode: StateFlow<Int> =
+        callbackFlow {
+                val resolver = context.contentResolver
+                val uri = Settings.Global.getUriFor(BatteryRepository.PERF_MODE_KEY)
+
+                fun readMode(): Int =
+                    Settings.Global.getInt(
+                        resolver,
+                        BatteryRepository.PERF_MODE_KEY,
+                        BatteryRepository.PERF_MODE_BALANCED,
+                    ).coerceIn(BatteryRepository.PERF_MODE_SAVER, BatteryRepository.PERF_MODE_BOOST)
+
+                val observer =
+                    object : ContentObserver(Handler(Looper.getMainLooper())) {
+                        override fun onChange(selfChange: Boolean) {
+                            trySend(readMode())
+                        }
+                    }
+
+                resolver.registerContentObserver(uri, false, observer)
+                trySend(readMode())
+                awaitClose { resolver.unregisterContentObserver(observer) }
+            }
+            .distinctUntilChanged()
+            .flowOn(bgDispatcher)
+            .stateIn(
+                scope = scope,
+                started = SharingStarted.Lazily,
+                initialValue = BatteryRepository.PERF_MODE_BALANCED,
             )
 
     /** Get and re-fetch the estimate every 2 minutes while active */

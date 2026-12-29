@@ -134,26 +134,29 @@ fun ClassicBattery(
     ) {
         val isDark = isDarkProvider().isDarkTheme(bounds)
         val isCharging = attribution == BatteryGlyph.Bolt || attribution == BatteryGlyph.Defend
-        val isPowerSave = attribution == BatteryGlyph.Plus
+        val perfMode = viewModel.perfMode
+        val isPowerSave = attribution == BatteryGlyph.Plus || (!isCharging && perfMode == BatteryRepository.PERF_MODE_SAVER)
         val isCritical = !isCharging && !isPowerSave && level <= 20
+        val isBoost = !isCharging && !isPowerSave && !isCritical && perfMode == BatteryRepository.PERF_MODE_BOOST
 
         val fillColor =
             when {
                 isCharging -> if (isDark) IOS_GREEN_DARK else IOS_GREEN_LIGHT
                 isPowerSave -> if (isDark) IOS_YELLOW_DARK else IOS_YELLOW_LIGHT
                 isCritical -> if (isDark) IOS_RED_DARK else IOS_RED_LIGHT
+                isBoost -> if (isDark) IOS_BOOST_DARK else IOS_BOOST_LIGHT
                 isDark -> Color.White
                 else -> Color.Black
             }
         val trackColor =
             when {
-                isCharging -> fillColor.copy(alpha = 0.42f)
+                isCharging || isBoost -> fillColor.copy(alpha = 0.42f)
                 isDark -> Color.White.copy(alpha = 0.35f)
                 else -> Color.Black.copy(alpha = 0.22f)
             }
         val glyphOnFill =
             when {
-                isCharging || isCritical -> Color.White
+                isCharging || isCritical || isBoost -> Color.White
                 isPowerSave -> Color.Black.copy(alpha = 0.88f)
                 isDark -> Color.Black.copy(alpha = 0.88f)
                 else -> Color.White
@@ -291,8 +294,10 @@ fun HenshinLiquidBattery(
     ) {
         val isDark = isDarkProvider().isDarkTheme(bounds)
         val isCharging = attribution == BatteryGlyph.Bolt || attribution == BatteryGlyph.Defend
-        val isPowerSave = attribution == BatteryGlyph.Plus
+        val perfMode = viewModel.perfMode
+        val isPowerSave = attribution == BatteryGlyph.Plus || (!isCharging && perfMode == BatteryRepository.PERF_MODE_SAVER)
         val isCritical = !isCharging && !isPowerSave && level <= 20
+        val isBoost = !isCharging && !isPowerSave && !isCritical && perfMode == BatteryRepository.PERF_MODE_BOOST
 
         val fillBrush =
             when {
@@ -311,6 +316,12 @@ fun HenshinLiquidBattery(
                 isCritical ->
                     Brush.horizontalGradient(
                         listOf(Color(0xFFEF4444), Color(0xFFFB7185)),
+                        startX = 0f,
+                        endX = bodyW,
+                    )
+                isBoost ->
+                    Brush.horizontalGradient(
+                        listOf(Color(0xFF2563EB), Color(0xFF0A84FF), Color(0xFF38BDF8)),
                         startX = 0f,
                         endX = bodyW,
                     )
@@ -522,6 +533,8 @@ private val IOS_YELLOW_DARK = Color(0xFFFFD60A)
 private val IOS_YELLOW_LIGHT = Color(0xFFFFCC00)
 private val IOS_RED_DARK = Color(0xFFFF453A)
 private val IOS_RED_LIGHT = Color(0xFFFF3B30)
+private val IOS_BOOST_DARK = Color(0xFF0A84FF)
+private val IOS_BOOST_LIGHT = Color(0xFF007AFF)
 
 /** Calculate the right-edge of the clip for the fill-rect, based on a level of [0-100] */
 private fun Int.scaledLevel(): Float {
@@ -567,6 +580,7 @@ fun UnifiedBattery(
             look.batteryPercentInside || viewModel.isBatteryPercentInsideIconSettingEnabled
         },
         isFullProvider = { viewModel.isFull },
+        perfModeProvider = { viewModel.perfMode },
         glyphsProvider = {
             if (look.batteryPercentInside) {
                 viewModel.level?.glyphRepresentation() ?: emptyList()
@@ -592,6 +606,7 @@ fun BatteryLayout(
     levelProvider: () -> Int?,
     showLevelProvider: () -> Boolean,
     isFullProvider: () -> Boolean,
+    perfModeProvider: () -> Int = { BatteryRepository.PERF_MODE_BALANCED },
     glyphsProvider: () -> List<BatteryGlyph>,
     colorsProvider: () -> BatteryColors,
     modifier: Modifier,
@@ -611,6 +626,7 @@ fun BatteryLayout(
                     levelProvider = levelProvider,
                     showLevelProvider = showLevelProvider,
                     colorsProvider = colorsProvider,
+                    perfModeProvider = perfModeProvider,
                     modifier = Modifier.layoutId(BatteryMeasurePolicy.LayoutId.FrameCircle),
                     contentDescription = contentDescription,
                 )
@@ -807,6 +823,7 @@ fun CircleBatteryBody(
     levelProvider: () -> Int?,
     showLevelProvider: () -> Boolean,
     colorsProvider: () -> BatteryColors,
+    perfModeProvider: () -> Int = { BatteryRepository.PERF_MODE_BALANCED },
     modifier: Modifier = Modifier,
     contentDescription: String = "",
 ) {
@@ -827,14 +844,17 @@ fun CircleBatteryBody(
         drawCircle(colors.backgroundOnly, radius, center, style = Stroke(strokeWidth))
 
         // Draw colored arc representing charge level
+        val perfMode = perfModeProvider()
         if (level != null && level > 0) {
             drawArc(
                 if (attr is BatteryGlyph.Bolt || attr is BatteryGlyph.Defend) {
                     BatteryColors.DarkTheme.Charging.fill
-                } else if (attr is BatteryGlyph.Plus) {
+                } else if (attr is BatteryGlyph.Plus || perfMode == BatteryRepository.PERF_MODE_SAVER) {
                     BatteryColors.DarkTheme.PowerSave.fill
                 } else if (level <= 20) {
                     colorError
+                } else if (perfMode == BatteryRepository.PERF_MODE_BOOST) {
+                    BatteryColors.DarkTheme.Boost.fill
                 } else {
                     colors.attribution
                 },

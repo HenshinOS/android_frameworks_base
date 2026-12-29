@@ -59,6 +59,9 @@ sealed class BatteryViewModel(
 
     val isCharging: Boolean by interactor.isCharging.hydratedStateOf(initialValue = false)
 
+    val perfMode: Int by
+        interactor.perfMode.hydratedStateOf(initialValue = BatteryRepository.PERF_MODE_BALANCED)
+
     val isBatteryPercentSettingEnabled: Boolean by
         interactor.showPercentNextToIcon.hydratedStateOf(initialValue = false)
 
@@ -100,33 +103,41 @@ sealed class BatteryViewModel(
     val attribution: BatteryGlyph? by attributionGlyph.hydratedStateOf(initialValue = null)
 
     private val _colorProfile: Flow<ColorProfile> =
-        combine(interactor.batteryAttributionType, interactor.isCritical) { attr, isCritical ->
-            when (attr) {
-                Charging,
-                Defend ->
+        combine(
+            interactor.batteryAttributionType,
+            interactor.isCritical,
+            interactor.perfMode,
+        ) { attr, isCritical, mode ->
+            when {
+                attr == Charging || attr == Defend ->
                     ColorProfile(
                         dark = BatteryColors.DarkTheme.Charging,
                         light = BatteryColors.LightTheme.Charging,
                     )
 
-                PowerSave ->
+                attr == PowerSave || mode == BatteryRepository.PERF_MODE_SAVER ->
                     ColorProfile(
                         dark = BatteryColors.DarkTheme.PowerSave,
                         light = BatteryColors.LightTheme.PowerSave,
                     )
 
+                isCritical ->
+                    ColorProfile(
+                        dark = BatteryColors.DarkTheme.Error,
+                        light = BatteryColors.LightTheme.Error,
+                    )
+
+                mode == BatteryRepository.PERF_MODE_BOOST ->
+                    ColorProfile(
+                        dark = BatteryColors.DarkTheme.Boost,
+                        light = BatteryColors.LightTheme.Boost,
+                    )
+
                 else ->
-                    if (isCritical) {
-                        ColorProfile(
-                            dark = BatteryColors.DarkTheme.Error,
-                            light = BatteryColors.LightTheme.Error,
-                        )
-                    } else {
-                        ColorProfile(
-                            dark = BatteryColors.DarkTheme.Default,
-                            light = BatteryColors.LightTheme.Default,
-                        )
-                    }
+                    ColorProfile(
+                        dark = BatteryColors.DarkTheme.Default,
+                        light = BatteryColors.LightTheme.Default,
+                    )
             }
         }
 
