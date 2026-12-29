@@ -27,6 +27,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -38,6 +39,8 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -45,6 +48,8 @@ import com.android.systemui.henshin.volume.HenshinGlass
 import com.android.systemui.res.R
 import com.android.systemui.volume.panel.component.volume.slider.ui.viewmodel.AudioStreamSliderViewModel
 import com.android.systemui.volume.panel.component.volume.slider.ui.viewmodel.SliderState
+import java.text.NumberFormat
+import kotlin.math.roundToInt
 
 /** The volume controls shown inside the shared expanded card. */
 @Composable
@@ -64,13 +69,16 @@ internal fun ExpandedVolumeContent(
             modifier = Modifier.size(cardWidth, cardHeight).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Line(
-                stringResource(R.string.accessibility_volume_settings),
-                glass.ink,
-                18.sp,
-                FontWeight.SemiBold,
-                Modifier.semantics { heading() },
-            )
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Line(
+                    stringResource(R.string.henshin_block_volume),
+                    glass.ink,
+                    20.sp,
+                    FontWeight.SemiBold,
+                    Modifier.semantics { heading() },
+                )
+                Line(volumePercent(media), glass.soft, 18.sp)
+            }
             if (landscape) {
                 Row(
                     modifier = Modifier.weight(1f).fillMaxWidth(),
@@ -106,11 +114,8 @@ internal fun ExpandedVolumeContent(
                         Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    Column {
-                        SliderLabel(media, glass)
-                        Box(Modifier.fillMaxWidth().height(112.dp)) {
-                            VolumeBlock(media, ControlSize(6, 2), glass)
-                        }
+                    Box(Modifier.fillMaxWidth().height(96.dp)) {
+                        VolumeBlock(media, ControlSize(6, 2), glass)
                     }
                     if (!viewModel.isSingleVolume) {
                         RingerModes(viewModel, glass)
@@ -143,14 +148,35 @@ private fun CompactSlider(viewModel: AudioStreamSliderViewModel, glass: HenshinG
 private fun SliderLabel(viewModel: AudioStreamSliderViewModel, glass: HenshinGlass) {
     val state by viewModel.slider.collectAsStateWithLifecycle()
     if (state is SliderState.Empty) return
-    Line(
-        state.label,
-        glass.soft,
-        13.sp,
-        FontWeight.Medium,
-        Modifier.fillMaxWidth().padding(start = 12.dp, top = 4.dp, bottom = 6.dp),
-        lines = 2,
-    )
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        modifier =
+            Modifier.fillMaxWidth().padding(start = 12.dp, top = 4.dp, end = 12.dp, bottom = 6.dp),
+    ) {
+        Line(state.label, glass.soft, 13.sp, FontWeight.Medium, Modifier.weight(1f), lines = 2)
+        // The slider says it already.
+        Line(
+            volumePercent(viewModel),
+            glass.soft,
+            13.sp,
+            modifier = Modifier.clearAndSetSemantics {},
+        )
+    }
+}
+
+@Composable
+private fun volumePercent(viewModel: AudioStreamSliderViewModel): String {
+    val state by viewModel.slider.collectAsStateWithLifecycle()
+    val locale = LocalConfiguration.current.locales[0]
+    val format = remember(locale) { NumberFormat.getPercentInstance(locale) }
+    val part = volumePart(state.value, state.valueRange) ?: return "—"
+    return format.format((part * 100).roundToInt() / 100.0)
+}
+
+internal fun volumePart(value: Float, range: ClosedFloatingPointRange<Float>): Float? {
+    val length = range.endInclusive - range.start
+    return if (length <= 0f) null else ((value - range.start) / length).coerceIn(0f, 1f)
 }
 
 @Composable
