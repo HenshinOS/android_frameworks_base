@@ -44,16 +44,16 @@ import dagger.assisted.AssistedInject
 import kotlin.coroutines.CoroutineContext
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.withContext
 
@@ -73,7 +73,10 @@ constructor(
     private val hapticsViewModelFactory: SliderHapticsViewModel.Factory,
 ) : SliderViewModel {
 
-    private val volumeChanges = MutableStateFlow<Int?>(null)
+    /** Only the latest one counts, if the audio service is slower than the finger. */
+    private val volumeChanges = Channel<Int>(Channel.CONFLATED)
+    /** What this gesture asked for. After it, volume keys may change the volume to anything. */
+    private var lastRequested: Int? = null
     private val audioStream = audioStreamWrapper.audioStream
     private val labelsByStream =
         mapOf(
@@ -123,7 +126,7 @@ constructor(
 
     init {
         volumeChanges
-            .filterNotNull()
+            .receiveAsFlow()
             .onEach {
                 volumePanelLogger.onSetVolumeRequested(audioStream, it)
                 audioVolumeInteractor.setVolume(audioStream, it)
@@ -134,10 +137,14 @@ constructor(
     override fun onValueChanged(state: SliderState, newValue: Float) {
         val audioViewModel = state as? State
         audioViewModel ?: return
-        volumeChanges.tryEmit(newValue.roundToInt())
+        val volume = newValue.roundToInt()
+        if (volume == lastRequested) return
+        lastRequested = volume
+        volumeChanges.trySend(volume)
     }
 
     override fun onValueChangeFinished() {
+        lastRequested = null
         uiEventByStream[audioStream]?.let { uiEventLogger.log(it) }
     }
 

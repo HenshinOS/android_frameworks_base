@@ -460,7 +460,14 @@ internal fun VolumeBlock(
         }
     val level =
         state.icon?.let {
-            HenshinLevel(state.value, state.valueRange, !state.isEnabled, state.label, it)
+            HenshinLevel(
+                state.value,
+                state.valueRange,
+                !state.isEnabled,
+                state.label,
+                it,
+                state.step,
+            )
         }
     val track =
         rememberHenshinTrack(
@@ -505,18 +512,6 @@ private fun SliderBlock(
         glass,
         icon = 1f,
         Modifier.fillMaxSize()
-            .graphicsLayer {
-                val length = if (isLying) this.size.width else this.size.height
-                val pull = abs(track.stretch) / length.coerceAtLeast(1f)
-                if (isLying) {
-                    scaleX = 1f + pull
-                    scaleY = 1f - pull * .6f
-                } else {
-                    scaleY = 1f + pull
-                    scaleX = 1f - pull * .6f
-                }
-            }
-            .block(glass)
             .then(if (isLying) Modifier.systemGestureExclusion() else Modifier)
             .trackSemantics(track)
             .then(
@@ -594,7 +589,20 @@ private fun SliderBlock(
                         track.release()
                     }
                 }
-            },
+            }
+            // The finger is measured outside of what it stretches, or it would pull at itself.
+            .graphicsLayer {
+                val length = if (isLying) this.size.width else this.size.height
+                val pull = abs(track.stretch) / length.coerceAtLeast(1f)
+                if (isLying) {
+                    scaleX = 1f + pull
+                    scaleY = 1f - pull * .6f
+                } else {
+                    scaleY = 1f + pull
+                    scaleX = 1f - pull * .6f
+                }
+            }
+            .block(glass),
         isLying = isLying,
         bright = bright,
         deep = deep,

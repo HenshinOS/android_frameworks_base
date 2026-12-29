@@ -46,6 +46,8 @@ data class HenshinLevel(
     val isDisabled: Boolean,
     val label: String,
     val icon: Icon?,
+    /** From one value to the next, or 0 if there is any value between them. */
+    val step: Float = 0f,
 )
 
 /** What a track changes. */
@@ -86,6 +88,7 @@ class HenshinTrack(
     private var start = 0f
     private var press: DragInteraction.Start? = null
     private var bounce: Job? = null
+    private var glide: Job? = null
     private var releasedAt = 0L
 
     val target: Float
@@ -102,17 +105,39 @@ class HenshinTrack(
             level = target
             return
         }
-        // The new value comes back a little later than it was set.
-        if (SystemClock.uptimeMillis() - releasedAt < SETTLE_MS) delay(SETTLE_MS)
-        animate(level, target, animationSpec = LEVEL) { value, _ ->
+        if (!isAtStep()) {
+            // The new value comes back a little later than it was set, and older ones before it.
+            val since = SystemClock.uptimeMillis() - releasedAt
+            val wait = if (isStepped) ECHO_MS else SETTLE_MS
+            if (since < wait) delay(wait - since)
+        }
+        // The value comes in steps, while the finger does not. The level stays where the finger
+        // left it, except at both ends, which are shown as such.
+        if (isAtStep() && target > 0f && target < 1f) return
+        glide?.cancel()
+        glideTo(target)
+    }
+
+    private suspend fun glideTo(end: Float) =
+        animate(level, end, animationSpec = LEVEL) { value, _ ->
+            if (isHeld) return@animate
             level = value.coerceIn(0f, 1f)
             haptics?.onValueChange(toValue(level))
         }
+
+    private val isStepped
+        get() = (model?.step ?: 0f) > 0f
+
+    /** Whether the level only differs from the value, because that has steps. */
+    private fun isAtStep(): Boolean {
+        val model = model ?: return false
+        return isStepped && abs(toValue(level) - model.value) <= model.step / 2 + .001f
     }
 
     fun hold() {
         if (isDisabled) return
         bounce?.cancel()
+        glide?.cancel()
         isHeld = true
         start = level.coerceAtLeast(0f)
         changes.onStart()
@@ -176,6 +201,13 @@ class HenshinTrack(
         changes.onStart()
         changes.onChange(value)
         changes.onFinish(value)
+        // It goes there at once, and does not wait for the value to come back.
+        releasedAt = SystemClock.uptimeMillis()
+        val range = model?.range ?: return
+        val length = range.endInclusive - range.start
+        if (level < 0f || length <= 0f) return
+        glide?.cancel()
+        glide = scope.launch { glideTo(((value - range.start) / length).coerceIn(0f, 1f)) }
     }
 
     private fun toValue(value: Float): Float {
@@ -185,6 +217,8 @@ class HenshinTrack(
 
     private companion object {
         const val SETTLE_MS = 250L
+        /** Bluetooth answers this late. */
+        const val ECHO_MS = 700L
         val LEVEL = spring<Float>(Spring.DampingRatioNoBouncy, Spring.StiffnessMedium, .001f)
         val PUSH = spring<Float>(Spring.DampingRatioNoBouncy, 2400f, .5f)
         val BOUNCE = spring<Float>(.42f, 420f, .2f)
