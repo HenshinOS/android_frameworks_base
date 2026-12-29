@@ -203,6 +203,16 @@ constructor(
         repository.save(panel, layout)
     }
 
+    /** A [template] with the tiles of the user, as [apply] would arrange them. */
+    fun preview(template: ControlsTemplate): ControlsLayout {
+        val tiles = tilesInteractor.currentTiles.value.map { it.spec.spec }
+        // In the order in which the user has them on the panel.
+        return template.layout(layout.tiles.filter { it in tiles }.union(tiles).toList(), IN_LINKS)
+    }
+
+    /** The tiles stay, and all blocks go to the places of [template]. */
+    fun apply(template: ControlsTemplate) = change(preview(template))
+
     /** The places of the beginning. The tiles stay. */
     fun reset() {
         record()

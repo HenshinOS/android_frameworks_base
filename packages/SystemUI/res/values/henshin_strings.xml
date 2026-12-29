@@ -44,4 +44,10 @@
     <string name="henshin_show_details">Show details</string>
     <!-- Opens the list of the devices that the audio can play on. -->
     <string name="henshin_audio_output">Audio output</string>
+    <!-- Arrangements of the control center to choose from [CHAR LIMIT=14] -->
+    <string name="henshin_edit_templates">Templates</string>
+    <string name="henshin_template_henshin">Henshin</string>
+    <string name="henshin_template_classic">Classic</string>
+    <string name="henshin_template_bars">Bars</string>
+    <string name="henshin_template_compact">Compact</string>
 </resources>

@@ -108,8 +108,9 @@ fun HenshinControlsEditor(
     isList: Boolean = false,
 ) {
     val editMode = viewModel.editMode
-    var isAdding by remember { mutableStateOf(false) }
-    BackHandler { if (isAdding) isAdding = false else editMode.stopEditing() }
+    var part by remember { mutableStateOf(EditorPart.GRID) }
+    fun back() = if (part == EditorPart.GRID) editMode.stopEditing() else part = EditorPart.GRID
+    BackHandler { back() }
     DisposableEffect(Unit) {
         onDispose {
             viewModel.setTyping(false)
@@ -130,10 +131,22 @@ fun HenshinControlsEditor(
                     .padding(top = top)
                     .height(dimensionResource(R.dimen.overlay_qs_layout_toolbar_height)),
         ) {
-            if (isAdding) {
-                Line(stringResource(R.string.henshin_edit_add), glass.ink, 18.sp, FontWeight.Medium)
+            if (part != EditorPart.GRID) {
+                val title =
+                    if (part == EditorPart.ADD) R.string.henshin_edit_add
+                    else R.string.henshin_edit_templates
+                Line(stringResource(title), glass.ink, 18.sp, FontWeight.Medium)
             } else {
-                RoundButton(R.drawable.ic_add, R.string.henshin_edit_add, glass) { isAdding = true }
+                RoundButton(R.drawable.ic_add, R.string.henshin_edit_add, glass) {
+                    part = EditorPart.ADD
+                }
+                RoundButton(
+                    R.drawable.ic_henshin_templates,
+                    R.string.henshin_edit_templates,
+                    glass,
+                ) {
+                    part = EditorPart.TEMPLATES
+                }
                 RoundButton(R.drawable.ic_henshin_tidy, R.string.henshin_edit_tidy, glass) {
                     viewModel.change(viewModel.layout.tidy())
                 }
@@ -144,25 +157,36 @@ fun HenshinControlsEditor(
                     isEnabled = viewModel.canUndo,
                     onClick = viewModel::undo,
                 )
-                RoundButton(
-                    R.drawable.ic_henshin_reset,
-                    R.string.henshin_edit_reset,
-                    glass,
-                    onClick = viewModel::reset,
-                )
             }
             Spacer(Modifier.weight(1f))
-            DoneButton(glass) { if (isAdding) isAdding = false else editMode.stopEditing() }
+            // A template puts everything back too, so that this is where one looks for it.
+            if (part == EditorPart.TEMPLATES) {
+                RoundButton(R.drawable.ic_henshin_reset, R.string.henshin_edit_reset, glass) {
+                    viewModel.reset()
+                    part = EditorPart.GRID
+                }
+            }
+            DoneButton(glass) { back() }
         }
         Spacer(Modifier.height(HENSHIN_TOOLBAR_GAP))
-        if (isAdding)
-            Column(Modifier.verticalScroll(rememberScrollState())) {
-                Choices(viewModel, glass)
-                Spacer(Modifier.height(12.dp))
-            }
-        else if (isList) EditList(viewModel, glass, side, pages, removable.toSet())
-        else EditGrid(viewModel, glass, side, pages, removable.toSet())
+        when {
+            part == EditorPart.ADD ->
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    Choices(viewModel, glass)
+                    Spacer(Modifier.height(12.dp))
+                }
+            part == EditorPart.TEMPLATES ->
+                TemplatePicker(viewModel, glass) { part = EditorPart.GRID }
+            isList -> EditList(viewModel, glass, side, pages, removable.toSet())
+            else -> EditGrid(viewModel, glass, side, pages, removable.toSet())
+        }
     }
+}
+
+private enum class EditorPart {
+    GRID,
+    ADD,
+    TEMPLATES,
 }
 
 /** All blocks below each other. At its ends the list moves on, as long as a block is held there. */
