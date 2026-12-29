@@ -237,4 +237,11 @@ class MagicBarModelTest {
         val chg2 = chg1.copy(decimalPercentText = "99,12%", wattageText = "19,2 W")
         assertEquals(chg1.compactVisualKey(), chg2.compactVisualKey())
     }
+
+    @Test
+    fun computeWatts_readsMicroamperesHoweverFewTheyAre() {
+        assertEquals(0.03, MagicBarFormat.computeWatts(7_000, 4_340), 0.001)
+        assertEquals(43.4, MagicBarFormat.computeWatts(-10_000_000, 4_340), 0.001)
+        assertEquals(0.0, MagicBarFormat.computeWatts(Int.MIN_VALUE, 4_340), 0.0)
+    }
 }

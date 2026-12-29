@@ -294,8 +294,13 @@ object MagicBarFormat {
     fun formatTempC(tempTenthsC: Int): String =
         String.format(Locale.US, "%.1f°C", tempTenthsC / 10.0).replace('.', ',')
 
-    fun normalizeMicroAmps(rawAbs: Int): Long =
-        if (rawAbs in 1..15_000) rawAbs * 1_000L else rawAbs.toLong()
+    /**
+     * The power at the battery. The current is in microamperes and may be a few thousand only, as
+     * there is hardly any once the battery is full. [Int.MIN_VALUE] means that it is not known.
+     */
+    fun computeWatts(currentUa: Int, voltageMv: Int): Double =
+        if (currentUa == Int.MIN_VALUE) 0.0
+        else (abs(currentUa) / 1_000_000.0) * (voltageMv / 1000.0)
 
     fun computeDecimalPercent(
         level: Int,

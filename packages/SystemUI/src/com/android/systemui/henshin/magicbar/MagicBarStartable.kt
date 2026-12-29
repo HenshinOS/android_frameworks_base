@@ -268,10 +268,9 @@ constructor(
         val status = intent?.getIntExtra(BatteryManager.EXTRA_STATUS, BatteryManager.BATTERY_STATUS_UNKNOWN)
             ?: BatteryManager.BATTERY_STATUS_UNKNOWN
         val isFull = status == BatteryManager.BATTERY_STATUS_FULL || (scale > 0 && level >= scale)
-        val rawCurrent = kotlin.math.abs(bm?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_NOW) ?: 0)
-        val microAmps = MagicBarFormat.normalizeMicroAmps(rawCurrent)
+        val currentUa = bm?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_NOW) ?: 0
         val voltageMv = intent?.getIntExtra(BatteryManager.EXTRA_VOLTAGE, 0) ?: 0
-        val watts = (microAmps / 1_000_000.0) * (voltageMv / 1000.0)
+        val watts = MagicBarFormat.computeWatts(currentUa, voltageMv)
         val chargeCounter =
             (bm?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CHARGE_COUNTER) ?: 0)
                 .takeIf { it > 0 }
