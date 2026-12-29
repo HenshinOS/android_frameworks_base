@@ -52,6 +52,15 @@ object MagicBarHub {
     private val _assets = MutableStateFlow<Map<String, MagicBarAsset>>(emptyMap())
     val assets: StateFlow<Map<String, MagicBarAsset>> = _assets.asStateFlow()
 
+    private val _islandWidth = MutableStateFlow(0)
+
+    /** The width of the island in pixels while it is not expanded, or 0 if there is none. */
+    val islandWidth: StateFlow<Int> = _islandWidth.asStateFlow()
+
+    fun updateIslandWidth(widthPx: Int) {
+        _islandWidth.value = widthPx
+    }
+
     @Volatile
     var actionHandler: MagicBarActionHandler? = null
 

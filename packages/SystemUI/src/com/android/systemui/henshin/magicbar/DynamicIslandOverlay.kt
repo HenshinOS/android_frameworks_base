@@ -62,7 +62,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -290,6 +292,10 @@ private fun DynamicIslandHostContent(
     val islandVisible = state.showDynamicIsland
     val isIdle = islandVisible && state.primaryItem == null
     val primary = state.primaryItem ?: lastPrimary
+    DisposableEffect(islandVisible) {
+        if (!islandVisible) MagicBarHub.updateIslandWidth(0)
+        onDispose { MagicBarHub.updateIslandWidth(0) }
+    }
     if (primary == null && !islandVisible) return
 
     val isExp = state.isExpanded && state.primaryItem != null && (islandVisible || state.showNowBarStatusChip)
@@ -349,6 +355,11 @@ private fun DynamicIslandHostContent(
             val minSafeDp = (measuredSumDp + cutoutWidthDp + 16.dp).coerceAtLeast(cutoutWidthDp + 32.dp)
             (naturalDp + lenDp.dp).coerceIn(minSafeDp, maxSafeWidthDp)
         }
+
+    if (islandVisible) {
+        val widthPx = with(density) { targetCompactWidthDp.roundToPx() }
+        SideEffect { MagicBarHub.updateIslandWidth(widthPx) }
+    }
 
     // Track expand/collapse vs live length slider dragging so slider feels 1:1 instantaneous.
     var prevExpanded by remember { mutableStateOf(isExp) }

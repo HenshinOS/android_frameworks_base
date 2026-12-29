@@ -100,6 +100,7 @@ import com.android.systemui.common.ui.compose.windowinsets.CutoutLocation
 import com.android.systemui.common.ui.compose.windowinsets.LocalDisplayCutout
 import com.android.systemui.common.ui.compose.windowinsets.LocalScreenCornerRadius
 import com.android.systemui.compose.modifiers.sysuiResTag
+import com.android.systemui.henshin.magicbar.MagicBarHub
 import com.android.systemui.henshin.statusbar.HenshinStatusBarStyle
 import com.android.systemui.henshin.statusbar.HenshinStatusBarTuningState
 import com.android.systemui.henshin.statusbar.HenshinUnifiedStatusState
@@ -537,6 +538,7 @@ private fun CutoutAwareShadeHeader(
     endContent: @Composable () -> Unit,
 ) {
     val cutoutProvider = LocalDisplayCutout.current
+    val islandWidth by MagicBarHub.islandWidth.collectAsStateWithLifecycle()
     Layout(
         modifier = modifier.sysuiResTag(ShadeHeader.TestTags.Root),
         contents = listOf(startContent, endContent),
@@ -545,10 +547,16 @@ private fun CutoutAwareShadeHeader(
         val measurableEndContent = measurables[1].byLayoutId<ShadeHeader.LayoutId>()
         val cutout = cutoutProvider()
 
-        val cutoutWidth = cutout.width
         val cutoutHeight = cutout.height
         val cutoutTop = cutout.top
         val cutoutLocation = cutout.location
+        // The island lies above the header. The padding of both sides may be below it.
+        val cutoutWidth =
+            if (cutoutLocation == CutoutLocation.CENTER) {
+                max(cutout.width, islandWidth - 2 * IslandOverlap.roundToPx())
+            } else {
+                cutout.width
+            }
 
         check(constraints.hasBoundedWidth)
 
@@ -600,6 +608,9 @@ private fun CutoutAwareShadeHeader(
         }
     }
 }
+
+/** How far the padding of the header reaches below the Dynamic Island. */
+private val IslandOverlap = 12.dp
 
 @VisibleForTesting
 object ShadeHeaderMotionTestKeys {
