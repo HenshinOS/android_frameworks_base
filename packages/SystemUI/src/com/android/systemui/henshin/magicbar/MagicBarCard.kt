@@ -80,11 +80,22 @@ import androidx.compose.ui.unit.sp
 import com.android.systemui.res.R
 
 /** The colors of a card, which is black, dark or light. */
-internal class MagicInk(val isDark: Boolean) {
+internal class MagicInk(val isDark: Boolean, isDozing: Boolean = false) {
     val strong = if (isDark) MagicPalette.LightInk else MagicPalette.DarkInk
     val muted = if (isDark) MagicPalette.LightMuted else MagicPalette.DarkMuted
-    val glass = if (isDark) MagicPalette.DarkGlass else MagicPalette.LightGlass
-    val hairline = if (isDark) MagicPalette.HairlineDark else MagicPalette.HairlineLight
+    /** On the dark screen, only the outline of a card is lit. */
+    val glass =
+        when {
+            isDozing -> Color.Black
+            isDark -> MagicPalette.DarkGlass
+            else -> MagicPalette.LightGlass
+        }
+    val hairline =
+        when {
+            isDozing -> Color.White.copy(alpha = .3f)
+            isDark -> MagicPalette.HairlineDark
+            else -> MagicPalette.HairlineLight
+        }
     val fill = strong.copy(alpha = if (isDark) .13f else .07f)
     val track = strong.copy(alpha = .16f)
 
@@ -107,6 +118,8 @@ internal fun MagicText(
             MaterialTheme.typography.labelLarge.copy(
                 color = color,
                 fontSize = size,
+                lineHeight = TextUnit.Unspecified,
+                letterSpacing = TextUnit.Unspecified,
                 fontWeight = weight,
                 fontFeatureSettings = "tnum",
             ),
@@ -118,8 +131,6 @@ internal fun MagicText(
 /** A button that gives in under the finger. */
 internal fun Modifier.magicButton(label: String, onClick: () -> Unit): Modifier = composed {
     val source = remember { MutableInteractionSource() }
-                lineHeight = TextUnit.Unspecified,
-                letterSpacing = TextUnit.Unspecified,
     val isPressed by source.collectIsPressedAsState()
     val haptics = LocalHapticFeedback.current
     val scale by

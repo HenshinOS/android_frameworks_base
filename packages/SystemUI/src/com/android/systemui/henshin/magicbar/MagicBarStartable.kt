@@ -42,6 +42,7 @@ import com.android.systemui.flashlight.domain.interactor.FlashlightInteractor
 import com.android.systemui.flashlight.shared.model.FlashlightModel
 import com.android.systemui.media.controls.data.repository.MediaDataRepository
 import com.android.systemui.plugins.ActivityStarter
+import com.android.systemui.plugins.statusbar.StatusBarStateController
 import com.android.systemui.privacy.PrivacyItem
 import com.android.systemui.privacy.PrivacyItemController
 import com.android.systemui.privacy.PrivacyType
@@ -120,6 +121,7 @@ constructor(
     @Background private val bgDispatcher: CoroutineDispatcher,
     private val keyguardStateController: KeyguardStateController,
     private val lockscreenUserManager: NotificationLockscreenUserManager,
+    private val statusBarStateController: StatusBarStateController,
     private val displays: PerDisplayRepository<SystemUIDisplaySubcomponent>,
 ) : CoreStartable, MagicBarActionHandler {
 
@@ -555,6 +557,14 @@ constructor(
             }
         )
         update()
+        MagicBarHub.isDozing.value = statusBarStateController.isDozing
+        statusBarStateController.addCallback(
+            object : StatusBarStateController.StateListener {
+                override fun onDozingChanged(isDozing: Boolean) {
+                    MagicBarHub.isDozing.value = isDozing
+                }
+            }
+        )
     }
 
     private fun registerRingerBroadcast() {

@@ -31,6 +31,7 @@ import androidx.compose.animation.graphics.res.animatedVectorResource
 import androidx.compose.animation.graphics.res.rememberAnimatedVectorPainter
 import androidx.compose.animation.graphics.vector.AnimatedImageVector
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
@@ -63,6 +64,7 @@ import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.android.compose.animation.Expandable
 import com.android.compose.animation.rememberExpandableController
@@ -71,11 +73,13 @@ import com.android.compose.animation.scene.ElementKey
 import com.android.compose.theme.LocalAndroidColorScheme
 import com.android.compose.ui.graphics.painter.rememberDrawablePainter
 import com.android.keyguard.logging.KeyguardQuickAffordancesLogger
+import com.android.settingslib.Utils
 import com.android.systemui.Flags.enableLockscreenBlur
 import com.android.systemui.animation.Expandable
 import com.android.systemui.common.shared.model.ContentDescription.Companion.loadContentDescription
 import com.android.systemui.common.shared.model.Icon as SysUiIcon
 import com.android.systemui.dagger.SysUISingleton
+import com.android.systemui.henshin.controls.HenshinControlsRepository
 import com.android.systemui.keyguard.ui.binder.KeyguardBottomAreaVibrations
 import com.android.systemui.keyguard.ui.viewmodel.KeyguardQuickAffordanceHapticViewModel
 import com.android.systemui.keyguard.ui.viewmodel.KeyguardQuickAffordanceViewModel
@@ -107,6 +111,7 @@ constructor(
     private val vibratorHelper: VibratorHelper,
     private val hapticsViewModelFactory: KeyguardQuickAffordanceHapticViewModel.Factory,
     private val windowRootViewBlurInteractor: WindowRootViewBlurInteractor,
+    private val henshinControls: HenshinControlsRepository,
     private val logger: KeyguardQuickAffordancesLogger,
 ) : LockscreenElementProvider {
 
@@ -169,6 +174,8 @@ constructor(
         val foregroundTint =
             if (quickAffordanceViewModel.isActivated) {
                 MaterialTheme.colorScheme.onPrimaryFixed
+            } else if (isHenshin()) {
+                wallpaperInk()
             } else {
                 MaterialTheme.colorScheme.onSurface
             }
@@ -326,7 +333,23 @@ constructor(
     }
 
     @Composable
+    private fun isHenshin(): Boolean {
+        val isHenshin by henshinControls.isHenshin.collectAsStateWithLifecycle()
+        return isHenshin
+    }
+
+    /** What is readable on the wallpaper, as the clock and the widgets below it have it. */
+    @Composable
+    private fun wallpaperInk() =
+        Color(Utils.getColorAttrDefaultColor(LocalContext.current, R.attr.wallpaperTextColor))
+
+    @Composable
     private fun Modifier.shortcutBackground(viewModel: KeyguardQuickAffordanceViewModel): Modifier {
+        if (!viewModel.isSelected && !viewModel.isActivated && isHenshin()) {
+            val ink = wallpaperInk()
+            return background(ink.copy(alpha = .14f), CircleShape)
+                .border(1.dp, ink.copy(alpha = .24f), CircleShape)
+        }
         if (!viewModel.isSelected) {
             val isBlurSupported by
                 windowRootViewBlurInteractor.isBlurCurrentlySupported.collectAsStateWithLifecycle()

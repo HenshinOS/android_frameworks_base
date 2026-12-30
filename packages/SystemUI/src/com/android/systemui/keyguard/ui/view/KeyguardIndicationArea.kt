@@ -18,6 +18,7 @@
 package com.android.systemui.keyguard.ui.view
 
 import android.content.Context
+import android.graphics.text.LineBreaker
 import android.text.TextUtils
 import android.util.AttributeSet
 import android.view.Gravity
@@ -58,6 +59,7 @@ class KeyguardIndicationArea(context: Context, private val attrs: AttributeSet?)
         return KeyguardIndicationTextView(context, attrs).apply {
             id = R.id.keyguard_indication_text
             gravity = Gravity.CENTER
+            breakStrategy = LineBreaker.BREAK_STRATEGY_BALANCED
             accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
             setTextAppearance(R.style.TextAppearance_Keyguard_BottomArea)
 
@@ -70,6 +72,7 @@ class KeyguardIndicationArea(context: Context, private val attrs: AttributeSet?)
         return KeyguardIndicationTextView(context, attrs).apply {
             id = R.id.keyguard_indication_text_bottom
             gravity = Gravity.CENTER
+            breakStrategy = LineBreaker.BREAK_STRATEGY_BALANCED
             accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
 
             setTextAppearance(R.style.TextAppearance_Keyguard_BottomArea)

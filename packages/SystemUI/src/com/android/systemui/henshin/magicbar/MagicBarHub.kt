@@ -58,6 +58,9 @@ object MagicBarHub {
     private val _uiState = MutableStateFlow(MagicBarUiState())
     val uiState: StateFlow<MagicBarUiState> = _uiState.asStateFlow()
 
+    /** Whether the screen is off, or dark with only the time and a few icons on it. */
+    internal val isDozing = MutableStateFlow(false)
+
     private val _assets = MutableStateFlow<Map<String, MagicBarAsset>>(emptyMap())
     val assets: StateFlow<Map<String, MagicBarAsset>> = _assets.asStateFlow()
 

@@ -10,6 +10,8 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -37,6 +39,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -172,6 +175,10 @@ object NowBarLockscreenSpace {
     /** Where it begins, or a place below the screen while nothing is shown. */
     var topPx by mutableIntStateOf(Int.MAX_VALUE)
         internal set
+
+    /** Whether it is where the hints of the lock screen are otherwise. */
+    var isBetweenShortcuts by mutableStateOf(false)
+        internal set
 }
 
 /** Tells the layout of the lock screen where the Now Bar is. */
@@ -179,22 +186,49 @@ fun Modifier.nowBarLockscreenBounds(): Modifier = onPlaced {
     NowBarLockscreenSpace.topPx = it.positionInRoot().y.roundToInt()
 }
 
-/** The same stack at the bottom of the lock screen. */
+/** The same stack at the bottom of the lock screen, between the shortcuts until it is opened. */
 @Composable
 fun NowBarLockscreenPill(isDark: Boolean, modifier: Modifier = Modifier) {
     val state by MagicBarHub.uiState.collectAsState()
     var isOpen by remember { mutableStateOf(false) }
     LaunchedEffect(state.showNowBarLockscreen) { if (!state.showNowBarLockscreen) isOpen = false }
     if (!state.showNowBarLockscreen) return
-    DisposableEffect(Unit) { onDispose { NowBarLockscreenSpace.topPx = Int.MAX_VALUE } }
+    val isDozing by MagicBarHub.isDozing.collectAsState()
+    // Only the small one stays on the dark screen.
+    LaunchedEffect(isDozing) { if (isDozing) isOpen = false }
+    SideEffect { NowBarLockscreenSpace.isBetweenShortcuts = !isOpen }
+    DisposableEffect(Unit) {
+        onDispose {
+            NowBarLockscreenSpace.topPx = Int.MAX_VALUE
+            NowBarLockscreenSpace.isBetweenShortcuts = false
+        }
+    }
+    val side by animateDpAsState(if (isOpen) 20.dp else BESIDE_SHORTCUTS, label = "nowBarSide")
+    val bottom by
+        animateDpAsState(if (isOpen) ABOVE_LOCK else IN_LINE, label = "nowBarBottom")
+    val light by animateFloatAsState(if (isDozing) .72f else 1f, label = "nowBarLight")
     NowBarStack(
         state,
         isDark,
         isOpen,
         onOpenChange = { isOpen = it },
-        modifier = modifier.padding(start = 20.dp, top = 10.dp, end = 20.dp),
+        modifier =
+            modifier
+                .padding(start = side, top = 10.dp, end = side, bottom = bottom)
+                .graphicsLayer { alpha = light },
+        isNarrow = true,
+        isDozing = isDozing,
     )
 }
+
+/** From the edge of the screen over a shortcut and a gap. */
+private val BESIDE_SHORTCUTS = 90.dp
+
+/** In the middle between the upper and the lower edge of the shortcuts. */
+private val IN_LINE = 25.dp
+
+/** An open card has its lower edge above the lock. */
+private val ABOVE_LOCK = 148.dp
 
 /** How far a card goes before it lets the next one come. */
 private const val SWIPE_DP = 56
@@ -206,12 +240,14 @@ private fun NowBarStack(
     isOpen: Boolean,
     onOpenChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
+    isNarrow: Boolean = false,
+    isDozing: Boolean = false,
 ) {
     val assets by MagicBarHub.assets.collectAsState()
     val items = state.items
     val index = state.activeIndex.coerceIn(0, items.lastIndex)
     val current = items[index]
-    val ink = remember(isDark) { MagicInk(isDark) }
+    val ink = remember(isDark, isDozing) { MagicInk(isDark, isDozing) }
     val scope = rememberCoroutineScope()
     val haptics = LocalHapticFeedback.current
     val swipe = remember { Animatable(0f) }
@@ -290,7 +326,7 @@ private fun NowBarStack(
                         onOpen = { MagicBarHub.openItem(item) },
                     )
                 } else {
-                    NowBarPill(item, assets[item.id], ink) {
+                    NowBarPill(item, assets[item.id], ink, isNarrow) {
                         haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
                         // There is nothing more to see of what is private.
                         if (item.isRedacted) MagicBarHub.openItem(item) else onOpenChange(true)
@@ -298,7 +334,8 @@ private fun NowBarStack(
                 }
             }
         }
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        // Between the shortcuts, the edges of the cards below say enough.
+        if (isOpen || !isNarrow) Row(verticalAlignment = Alignment.CenterVertically) {
             if (items.size > 1) PageDots(items.size, index, ink.strong)
             AnimatedVisibility(isOpen, enter = fadeIn(), exit = fadeOut()) {
                 val close = stringResource(R.string.henshin_mb_close)
@@ -340,6 +377,7 @@ private fun NowBarPill(
     item: MagicBarItem,
     asset: MagicBarAsset?,
     ink: MagicInk,
+    isNarrow: Boolean,
     onClick: () -> Unit,
 ) {
     val accent = ink.accent(item)
@@ -363,17 +401,17 @@ private fun NowBarPill(
                 MagicText(item.subtitle, ink.muted, 12.sp, weight = FontWeight.Normal)
             }
         }
-        PillEnd(item, ink, accent)
+        PillEnd(item, ink, accent, isNarrow)
     }
 }
 
 /** The one thing to know or do, at the end of the pill. */
 @Composable
-private fun PillEnd(item: MagicBarItem, ink: MagicInk, accent: Color) {
+private fun PillEnd(item: MagicBarItem, ink: MagicInk, accent: Color, isNarrow: Boolean) {
     val toggle = item.actions.firstOrNull { it.kind == MagicBarActionKind.MediaPlayPause }
     when {
         toggle != null -> {
-            MagicWaveform(item.isPlaying, accent, maxHeight = 15.dp)
+            if (!isNarrow) MagicWaveform(item.isPlaying, accent, maxHeight = 15.dp)
             Box(
                 Modifier.magicButton(toggle.label) { MagicBarHub.performAction(item, toggle) }
                     .size(38.dp)

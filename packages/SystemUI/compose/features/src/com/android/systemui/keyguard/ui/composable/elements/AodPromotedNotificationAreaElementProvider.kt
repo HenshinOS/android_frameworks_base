@@ -33,6 +33,7 @@ import com.android.compose.animation.scene.ContentScope
 import com.android.compose.animation.scene.ElementContentScope
 import com.android.systemui.compose.modifiers.sysuiResTag
 import com.android.systemui.dagger.SysUISingleton
+import com.android.systemui.henshin.magicbar.NowBarLockscreenSpace
 import com.android.systemui.keyguard.ui.viewmodel.KeyguardRootViewModel
 import com.android.systemui.plugins.keyguard.ui.composable.elements.BaseLockscreenElement.ElementSource
 import com.android.systemui.plugins.keyguard.ui.composable.elements.LockscreenElement
@@ -64,7 +65,8 @@ constructor(
 
         @Composable
         override fun LockscreenScope<ElementContentScope>.LockscreenElement() {
-            AodPromotedNotificationArea()
+            // The Now Bar already has it.
+            if (!NowBarLockscreenSpace.isBetweenShortcuts) AodPromotedNotificationArea()
         }
     }
 

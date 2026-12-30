@@ -17,6 +17,7 @@
 package com.android.systemui.keyguard.ui.composable.elements
 
 import android.content.Context
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -33,11 +34,15 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.res.dimensionResource
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.android.compose.animation.scene.ElementContentScope
 import com.android.compose.animation.scene.Key
 import com.android.systemui.dagger.SysUISingleton
+import com.android.systemui.henshin.magicbar.NowBarLockscreenSpace
 import com.android.systemui.keyguard.ui.viewmodel.KeyguardQuickAffordanceViewModel
 import com.android.systemui.keyguard.ui.viewmodel.KeyguardQuickAffordancesCombinedViewModel
 import com.android.systemui.keyguard.ui.viewmodel.KeyguardQuickAffordancesCombinedViewModelModule.Companion.LOCKSCREEN_INSTANCE
@@ -82,14 +87,33 @@ constructor(
             ) {
                 ShortcutElement(Shortcuts.Start, viewModel)
 
+                // The Now Bar is between the shortcuts, and these words go above the lock.
+                val isAboveLock = NowBarLockscreenSpace.isBetweenShortcuts
+                val lift by
+                    animateDpAsState(
+                        if (isAboveLock) INDICATION_LIFT else 0.dp,
+                        label = "indication",
+                    )
                 Box(
                     Modifier.weight(1f)
+                        .graphicsLayer { translationY = -lift.toPx() }
+                        .widerBy(if (isAboveLock) BESIDE_INDICATION else 0.dp)
                         .wrapContentHeight(Alignment.CenterVertically, unbounded = true)
                 ) {
                     LockscreenElement(IndicationArea)
                 }
 
                 ShortcutElement(Shortcuts.End, viewModel)
+            }
+        }
+
+        /** Goes over both sides of its place, as there are no shortcuts above the lock. */
+        private fun Modifier.widerBy(side: Dp) = layout { measurable, constraints ->
+            val width = constraints.maxWidth + 2 * side.roundToPx()
+            val placeable =
+                measurable.measure(constraints.copy(minWidth = width, maxWidth = width))
+            layout(constraints.maxWidth, placeable.height) {
+                placeable.place(-side.roundToPx(), 0)
             }
         }
 
@@ -156,3 +180,9 @@ constructor(
         }
     }
 }
+
+/** From the row of the shortcuts to the space above the lock. */
+private val INDICATION_LIFT = 96.dp
+
+/** The width of a shortcut and a little more. */
+private val BESIDE_INDICATION = 62.dp
