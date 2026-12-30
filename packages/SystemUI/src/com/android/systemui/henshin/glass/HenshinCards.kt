@@ -64,9 +64,13 @@ object HenshinCards {
 
     private val listeners = mutableSetOf<Listener>()
 
+    private var panelGlass: Glass? = null
+    private var lockscreenGlass: Glass? = null
+
+    /** A panel may open above the lock screen, whose cards have a glass of their own. */
     @JvmStatic
-    var glass: Glass? = null
-        private set
+    val glass: Glass?
+        get() = panelGlass ?: lockscreenGlass
 
     private var appearance = HenshinCardAppearance()
     private val style = MutableStateFlow(false)
@@ -128,8 +132,8 @@ object HenshinCards {
         listeners -= listener
     }
 
-    fun show(glass: Glass?) {
-        this.glass = glass
+    fun show(glass: Glass?, isLockscreen: Boolean = false) {
+        if (isLockscreen) lockscreenGlass = glass else panelGlass = glass
         listeners.toList().forEach { it.onGlassChange() }
     }
 
@@ -157,9 +161,9 @@ object HenshinCards {
     @JvmStatic fun gap(context: Context): Float = 8 * context.resources.displayMetrics.density
 }
 
-/** Gives the cards the glass or the color of the panel while it is shown. */
+/** Gives the cards the glass or the color of the panel, or the lock screen, while it is shown. */
 @Composable
-fun HenshinCardsGlass(glass: HenshinGlass) {
+fun HenshinCardsGlass(glass: HenshinGlass, isLockscreen: Boolean = false) {
     val screen = glass.screen
     if (screen == null && !glass.isSolid) return
     LaunchedEffect(screen, glass) {
@@ -175,7 +179,8 @@ fun HenshinCardsGlass(glass: HenshinGlass) {
                         glass.isNight,
                         isSolid = true,
                         style = glass.style,
-                    )
+                    ),
+                    isLockscreen,
                 )
                 awaitCancellation()
             }
@@ -189,11 +194,12 @@ fun HenshinCardsGlass(glass: HenshinGlass) {
                             surface,
                             glass.isNight,
                             style = glass.style,
-                        )
+                        ),
+                        isLockscreen,
                     )
                 }
         } finally {
-            HenshinCards.show(null)
+            HenshinCards.show(null, isLockscreen)
         }
     }
 }

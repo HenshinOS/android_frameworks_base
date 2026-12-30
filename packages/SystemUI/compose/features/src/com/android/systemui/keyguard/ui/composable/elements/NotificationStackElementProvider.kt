@@ -20,11 +20,16 @@ import android.content.Context
 import android.view.ViewGroup
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.android.compose.animation.scene.ContentScope
 import com.android.compose.animation.scene.ElementContentScope
 import com.android.compose.animation.scene.SceneTransitionLayoutState
 import com.android.systemui.dagger.SysUISingleton
+import com.android.systemui.henshin.controls.HenshinControlsRepository
+import com.android.systemui.henshin.controls.rememberPanelGlass
+import com.android.systemui.henshin.glass.HenshinCardsGlass
 import com.android.systemui.lifecycle.rememberViewModel
 import com.android.systemui.notifications.ui.composable.ConstrainedNotificationStack
 import com.android.systemui.plugins.keyguard.ui.composable.elements.BaseLockscreenElement.ElementSource
@@ -40,6 +45,7 @@ import com.android.systemui.statusbar.notification.stack.ui.view.SharedNotificat
 import com.android.systemui.statusbar.notification.stack.ui.viewbinder.SharedNotificationContainerBinder
 import com.android.systemui.statusbar.notification.stack.ui.viewmodel.NotificationsPlaceholderViewModel
 import com.android.systemui.statusbar.notification.stack.ui.viewmodel.SharedNotificationContainerViewModel
+import com.android.systemui.window.domain.interactor.WindowRootViewBlurInteractor
 import dagger.Lazy
 import javax.inject.Inject
 import kotlin.collections.List
@@ -51,6 +57,8 @@ constructor(
     @ShadeDisplayAware private val context: Context,
     private val stackScrollView: Lazy<NotificationScrollView>,
     private val viewModelFactory: NotificationsPlaceholderViewModel.Factory,
+    private val henshinControls: HenshinControlsRepository,
+    private val blurInteractor: WindowRootViewBlurInteractor,
     sharedNotificationContainer: SharedNotificationContainer,
     sharedNotificationContainerViewModel: SharedNotificationContainerViewModel,
     stackScrollLayout: NotificationStackScrollLayout,
@@ -65,6 +73,7 @@ constructor(
 
         @Composable
         override fun LockscreenScope<ElementContentScope>.LockscreenElement() {
+            LockscreenGlass()
             contentScope.NotificationStack(sceneContainerLayoutState)
         }
     }
@@ -85,6 +94,19 @@ constructor(
             sharedNotificationContainer,
             sharedNotificationContainerViewModel,
         )
+    }
+
+    /** Every time the screen turns on the cards get a new picture of the wallpaper. */
+    @Composable
+    private fun LockscreenGlass() {
+        val isHenshin by henshinControls.isHenshin.collectAsStateWithLifecycle()
+        val isBlurred by blurInteractor.isBlurCurrentlySupported.collectAsStateWithLifecycle()
+        if (isHenshin) {
+            HenshinCardsGlass(
+                rememberPanelGlass(henshinControls, isBlurred, isLockscreen = true),
+                isLockscreen = true,
+            )
+        }
     }
 
     @Composable

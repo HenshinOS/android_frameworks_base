@@ -24,11 +24,16 @@ import static com.android.systemui.util.ColorUtilKt.hexColorString;
 import android.content.Context;
 import android.content.res.Configuration;
 import android.content.res.Resources;
+import android.graphics.Canvas;
+import android.graphics.Paint;
 import android.graphics.Rect;
+import android.graphics.Typeface;
 import android.os.Bundle;
+import android.text.TextPaint;
 import android.util.AttributeSet;
 import android.util.IndentingPrintWriter;
 import android.util.MathUtils;
+import android.util.TypedValue;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewTreeObserver;
@@ -42,6 +47,7 @@ import androidx.annotation.NonNull;
 import com.android.app.animation.Interpolators;
 import com.android.internal.annotations.VisibleForTesting;
 import com.android.internal.policy.SystemBarUtils;
+import com.android.settingslib.Utils;
 import com.android.systemui.animation.ShadeInterpolation;
 import com.android.systemui.henshin.glass.HenshinCards;
 import com.android.systemui.res.R;
@@ -110,6 +116,9 @@ public class NotificationShelf extends ActivatableNotificationView {
     private boolean mCanModifyColorOfNotifications;
     private boolean mCanInteract;
     private NotificationStackScrollLayout mHostLayout;
+    /** How many notifications the lock screen has no space for. See {@link #isCount()}. */
+    private int mCount;
+    private final TextPaint mCountPaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
     private NotificationRoundnessManager mRoundnessManager;
 
     public NotificationShelf(Context context, AttributeSet attrs) {
@@ -218,6 +227,36 @@ public class NotificationShelf extends ActivatableNotificationView {
     @Override
     public int getIntrinsicHeight() {
         return isReplacedByFade() ? 0 : super.getIntrinsicHeight();
+    }
+
+    /** On the lock screen, HenshinOS writes below its cards how many more there are. */
+    private boolean isCount() {
+        return HenshinCards.isOn() && mAmbientState != null && mAmbientState.isOnKeyguard();
+    }
+
+    private void updateCount(int count) {
+        final boolean isCount = isCount();
+        mShelfIcons.setAlpha(isCount ? 0f : 1f);
+        mBackgroundNormal.setAlpha(isCount ? 0f : 1f);
+        final int shown = isCount ? count : 0;
+        if (shown == mCount) return;
+        mCount = shown;
+        invalidate();
+    }
+
+    @Override
+    protected void dispatchDraw(Canvas canvas) {
+        super.dispatchDraw(canvas);
+        if (mCount <= 0) return;
+        final String text = getResources().getQuantityString(
+                R.plurals.henshin_more_notifications, mCount, mCount);
+        mCountPaint.setColor(Utils.getColorAttrDefaultColor(mContext, R.attr.wallpaperTextColor));
+        mCountPaint.setTypeface(Typeface.create("google-sans-flex", Typeface.NORMAL));
+        mCountPaint.setTextAlign(Paint.Align.CENTER);
+        mCountPaint.setTextSize(TypedValue.applyDimension(
+                TypedValue.COMPLEX_UNIT_SP, 14, getResources().getDisplayMetrics()));
+        final float middle = (mCountPaint.ascent() + mCountPaint.descent()) / 2;
+        canvas.drawText(text, getWidth() / 2f, getIntrinsicHeight() / 2f - middle, mCountPaint);
     }
 
     /**
@@ -582,6 +621,7 @@ public class NotificationShelf extends ActivatableNotificationView {
                 || numViewsInShelf < 1f;
 
         setActualWidth(calcActualWidth(numViewsInShelf));
+        updateCount(Math.round(numViewsInShelf));
 
         // TODO(b/172289889) transition last icon in shelf to notification icon and vice versa.
         setVisibility(isHidden ? View.INVISIBLE : View.VISIBLE);
@@ -611,7 +651,7 @@ public class NotificationShelf extends ActivatableNotificationView {
                 ? mAmbientState.isCurrentSceneLockscreen()
                 : mAmbientState.isOnKeyguard();
 
-        if (isOnLockscreen) {
+        if (isOnLockscreen && !isCount()) {
             float numViews = MathUtils.min(numViewsInShelf, mMaxIconsOnLockscreen + 1);
             float shortestWidth = mShelfIcons.calculateWidthFor(numViews);
             float actualWidth = MathUtils.lerp(shortestWidth, getWidth(), fractionToShade);

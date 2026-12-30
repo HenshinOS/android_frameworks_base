@@ -1227,11 +1227,11 @@ public class ExpandableNotificationRow extends ActivatableNotificationView
 
     /**
      * Whether the notifications of this group are cards of their own, which lie on top of each
-     * other until the group is expanded. Only the panel of HenshinOS does that.
+     * other until the group is expanded. Only HenshinOS does that.
      */
     public boolean isStack() {
         return HenshinCards.isOn() && mIsSummaryWithChildren && !isBundle() && !mIsMinimized
-                && !isChildInGroup() && !isOnKeyguard() && !isPinned()
+                && !isChildInGroup() && !isPinned()
                 && !mHeadsupDisappearRunning && !shouldShowPublic() && !mShowingPublic;
     }
 

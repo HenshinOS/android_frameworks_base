@@ -39,6 +39,9 @@
     <plurals name="henshin_notifications">
         <item quantity="other">%d notifikasi</item>
     </plurals>
+    <plurals name="henshin_more_notifications">
+        <item quantity="other">%d notifikasi lainnya</item>
+    </plurals>
 
     <string name="henshin_mb_on">Aktif</string>
     <string name="henshin_mb_turn_off">Matikan</string>

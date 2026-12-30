@@ -6,6 +6,7 @@
 package com.android.systemui.henshin.glass
 
 import android.content.res.Configuration
+import android.graphics.Bitmap
 import android.graphics.ColorMatrix
 import android.graphics.ColorMatrixColorFilter
 import android.graphics.RenderEffect
@@ -80,6 +81,8 @@ fun rememberHenshinScreen(
     isWanted: Boolean,
     blur: Dp,
     style: GlassStyle = GlassStyle.Liquid,
+    /** There is no picture of a screen which is not on yet. */
+    tries: Int = 1,
 ): HenshinScreen? {
     if (!isWanted) return null
     val view = LocalView.current
@@ -91,9 +94,21 @@ fun rememberHenshinScreen(
     LaunchedEffect(view, isLying, isNight, radius, style) {
         // The apps need a moment until they have turned or changed their colors.
         if (screen.picture != null) delay(600)
-        val window = view.viewRootImpl?.surfaceControl?.takeIf { it.isValid }
-        val picture =
-            window?.let { capture.take(view.display.displayId, it, frost(radius, isNight, style)) }
+        var picture: Bitmap? = null
+        for (attempt in 1..tries) {
+            val window = view.viewRootImpl?.surfaceControl?.takeIf { it.isValid }
+            picture =
+                window?.let {
+                    capture.take(
+                        view.display.displayId,
+                        it,
+                        frost(radius, isNight, style),
+                        isWhole = tries > 1,
+                    )
+                }
+            if (picture != null) break
+            if (attempt < tries) delay(100)
+        }
         if (picture != null) screen.scale = view.rootView.width.toFloat() / picture.width
         screen.picture = picture?.asImageBitmap()
         screen.show()

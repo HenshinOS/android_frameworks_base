@@ -55,6 +55,11 @@
         <item quantity="one">%d notification</item>
         <item quantity="other">%d notifications</item>
     </plurals>
+    <!-- On the lock screen, below the notifications that have space there [CHAR LIMIT=40] -->
+    <plurals name="henshin_more_notifications">
+        <item quantity="one">%d more notification</item>
+        <item quantity="other">%d more notifications</item>
+    </plurals>
 
     <!-- The Dynamic Island and the Now Bar. -->
     <string name="henshin_mb_on">On</string>

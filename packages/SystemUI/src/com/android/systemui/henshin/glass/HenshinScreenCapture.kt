@@ -6,6 +6,7 @@
 package com.android.systemui.henshin.glass
 
 import android.graphics.Bitmap
+import android.graphics.Color
 import android.graphics.ColorSpace
 import android.graphics.HardwareBufferRenderer
 import android.graphics.RenderEffect
@@ -34,9 +35,15 @@ constructor(
 ) {
     /**
      * The screen without [window] and with [effect], or null when that fails or when an app does
-     * not allow pictures of it.
+     * not allow pictures of it. While the screen turns on, there may be nothing behind [window] yet.
+     * With [isWhole] a picture like that is not taken for one.
      */
-    suspend fun take(displayId: Int, window: SurfaceControl, effect: RenderEffect): Bitmap? =
+    suspend fun take(
+        displayId: Int,
+        window: SurfaceControl,
+        effect: RenderEffect,
+        isWhole: Boolean = false,
+    ): Bitmap? =
         withContext(background) {
             try {
                 val listener = ScreenCaptureInternal.createSyncCaptureListener()
@@ -49,13 +56,27 @@ constructor(
                 val shot = listener.buffer ?: return@withContext null
                 shot.hardwareBuffer.use {
                     if (shot.containsSecureLayers()) null
-                    else shot.asBitmap()?.let { bitmap -> draw(bitmap, effect) }
+                    else
+                        shot
+                            .asBitmap()
+                            ?.takeIf { bitmap -> !isWhole || isOpaque(bitmap) }
+                            ?.let { bitmap -> draw(bitmap, effect) }
                 }
             } catch (e: Exception) {
                 Log.w(TAG, "No picture of the screen", e)
                 null
             }
         }
+
+    /** Looks at a few places only, as the wallpaper fades in everywhere at once. */
+    private fun isOpaque(shot: Bitmap): Boolean {
+        val copy = shot.copy(Bitmap.Config.ARGB_8888, false) ?: return false
+        return try {
+            (1..3).all { Color.alpha(copy.getPixel(copy.width / 2, copy.height * it / 4)) == 255 }
+        } finally {
+            copy.recycle()
+        }
+    }
 
     private suspend fun draw(shot: Bitmap, effect: RenderEffect): Bitmap? {
         val width = shot.width
