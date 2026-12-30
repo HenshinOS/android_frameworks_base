@@ -6016,8 +6016,15 @@ public class NotificationStackScrollLayout
     }
     @VisibleForTesting
     public void setStatusBarState(int statusBarState) {
+        final boolean wasOnKeyguard = mAmbientState.isOnKeyguard();
         mStatusBarState = statusBarState;
         mAmbientState.setStatusBarState(statusBarState);
+        if (SceneContainerFlag.isEnabled() && HenshinCards.isOn()
+                && wasOnKeyguard != mAmbientState.isOnKeyguard()) {
+            // The shelf has a height only on the lock screen, and the cards end above it.
+            updateContentHeight();
+            requestChildrenUpdate();
+        }
         if (!SceneContainerFlag.isEnabled()) {
             mShelf.setOnKeyguard(statusBarState == StatusBarState.KEYGUARD);
         }
