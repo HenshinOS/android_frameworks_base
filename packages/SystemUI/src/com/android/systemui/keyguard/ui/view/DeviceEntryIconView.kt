@@ -33,6 +33,7 @@ import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
 import com.airbnb.lottie.LottieCompositionFactory
 import com.airbnb.lottie.LottieDrawable
 import com.android.systemui.common.ui.view.TouchHandlingView
+import com.android.systemui.henshin.glass.HenshinCards
 import com.android.systemui.log.TouchHandlingViewLogger
 import com.android.systemui.res.R
 
@@ -65,8 +66,12 @@ constructor(
     private var animatedIconDrawable: AnimatedStateListDrawable = AnimatedStateListDrawable()
 
     init {
-        setupIconStates()
-        setupIconTransitions()
+        if (HenshinCards.isOn) {
+            setupHenshinIcons()
+        } else {
+            setupIconStates()
+            setupIconTransitions()
+        }
         setupAccessibilityDelegate()
 
         // Ordering matters. From background to foreground we want:
@@ -161,6 +166,40 @@ constructor(
             context.getDrawable(R.color.transparent)!!,
             R.id.no_icon,
         )
+    }
+
+    /** The icons of HenshinOS, which are the same on the lock screen and on the dark one. */
+    private fun setupHenshinIcons() {
+        fun add(type: IconType, icon: Int, id: Int, idWhenDark: Int) {
+            animatedIconDrawable.addState(getIconState(type, false), context.getDrawable(icon)!!, id)
+            animatedIconDrawable.addState(
+                getIconState(type, true),
+                context.getDrawable(icon)!!,
+                idWhenDark,
+            )
+        }
+        add(IconType.LOCK, R.drawable.ic_henshin_lock, R.id.locked, R.id.locked_aod)
+        add(IconType.UNLOCK, R.drawable.ic_henshin_unlocked, R.id.unlocked, R.id.unlocked_aod)
+        add(
+            IconType.FINGERPRINT,
+            R.drawable.ic_henshin_fingerprint,
+            R.id.locked_fp,
+            R.id.udfps_aod_fp,
+        )
+        animatedIconDrawable.addState(
+            StateSet.WILD_CARD,
+            context.getDrawable(R.color.transparent)!!,
+            R.id.no_icon,
+        )
+        fun move(from: Int, to: Int, animation: Int) =
+            animatedIconDrawable.addTransition(
+                from,
+                to,
+                context.getDrawable(animation) as AnimatedVectorDrawable,
+                /* reversible */ false,
+            )
+        move(R.id.locked, R.id.unlocked, R.drawable.henshin_lock_to_unlock)
+        move(R.id.unlocked, R.id.locked, R.drawable.henshin_unlock_to_lock)
     }
 
     private fun setupIconTransitions() {

@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-FileCopyrightText: HenshinOS -->
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<animated-vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt">
+    <aapt:attr name="android:drawable">
+        <vector
+            android:width="24dp"
+            android:height="24dp"
+            android:viewportWidth="24"
+            android:viewportHeight="24">
+            <path
+                android:name="shackle"
+                android:pathData="M8,10.8 V7.6 A4,4 0 0 1 16,7.6 V10.8"
+                android:strokeColor="#FFFFFFFF"
+                android:strokeLineCap="round"
+                android:strokeLineJoin="round"
+                android:strokeWidth="2.1"
+                android:trimPathEnd="1" />
+            <path
+                android:fillColor="#FFFFFFFF"
+                android:pathData="M8,10.2 H16 A3,3 0 0 1 19,13.2 V18 A3,3 0 0 1 16,21 H8 A3,3 0 0 1 5,18 V13.2 A3,3 0 0 1 8,10.2 Z" />
+        </vector>
+    </aapt:attr>
+    <target android:name="shackle">
+        <aapt:attr name="android:animation">
+            <objectAnimator
+                android:duration="280"
+                android:interpolator="@android:interpolator/fast_out_slow_in"
+                android:propertyName="trimPathEnd"
+                android:valueFrom="1"
+                android:valueTo="0.7"
+                android:valueType="floatType" />
+        </aapt:attr>
+    </target>
+</animated-vector>

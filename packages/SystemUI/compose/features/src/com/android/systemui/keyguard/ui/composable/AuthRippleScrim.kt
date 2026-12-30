@@ -23,8 +23,13 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.android.systemui.deviceentry.domain.interactor.AuthRippleInteractor.DwellRipplePhase
+import com.android.systemui.henshin.glass.HenshinCards
+import com.android.systemui.henshin.lock.HenshinUnlockLight
 import com.android.systemui.keyguard.ui.viewmodel.AuthRippleScrimViewModel
 import com.android.systemui.keyguard.ui.viewmodel.AuthRippleScrimViewModel.Companion.DWELL_FADE_OUT_DURATION_MS
 import com.android.systemui.lifecycle.rememberViewModel
@@ -82,7 +87,18 @@ private fun DwellEffect(viewModel: AuthRippleScrimViewModel, modifier: Modifier 
 @Composable
 private fun UnlockRippleEffect(viewModel: AuthRippleScrimViewModel, modifier: Modifier = Modifier) {
     val isEnabled = viewModel.showUnlockRipple
+    val isHenshin by HenshinCards.isOnFlow.collectAsStateWithLifecycle()
     viewModel.unlockRippleConfig?.let {
+        if (isHenshin) {
+            HenshinUnlockLight(
+                isEnabled,
+                Offset(it.centerX, it.centerY),
+                Color(it.color).copy(alpha = 1f),
+                onFinished = { viewModel.finishShowingUnlockRipple() },
+                modifier.fillMaxSize(),
+            )
+            return
+        }
         Box(
             modifier
                 .fillMaxSize()
