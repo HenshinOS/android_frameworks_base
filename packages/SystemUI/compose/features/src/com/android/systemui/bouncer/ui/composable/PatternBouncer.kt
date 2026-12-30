@@ -114,6 +114,10 @@ fun PatternBouncer(
     val isAnimationEnabled: Boolean by viewModel.isPatternVisible.collectAsStateWithLifecycle()
     val animateFailure: Boolean by viewModel.animateFailure.collectAsStateWithLifecycle()
 
+    val ink =
+        if (LocalBouncerLook.current == null) null
+        else rememberPatternInk(dots, selectedDots, animateFailure, isAnimationEnabled)
+
     // Map of animatables for the scale of each dot, keyed by dot.
     val dotScalingAnimatables = remember(dots) { dots.associateWith { Animatable(1f) } }
     // Map of animatables for the lines that connect between selected dots, keyed by the destination
@@ -342,6 +346,22 @@ fun PatternBouncer(
                     )
                 offset = Offset(horizontalOffset, verticalOffset)
                 scale = (colCount * spacing) / containerSize.width
+
+                if (ink != null) {
+                    drawPattern(
+                        ink,
+                        position = { pixelOffset(it, spacing, horizontalOffset, verticalOffset) },
+                        appeared = { dotAppearFadeInAnimatables[it]?.value ?: 1f },
+                        offset = {
+                            (1 - (dotAppearMoveUpAnimatables[it]?.value ?: 1f)) *
+                                (dotAppearMaxOffsetPixels[it] ?: 0f)
+                        },
+                        current = currentDot,
+                        finger = viewModel.inputPosition.takeIf { isAnimationEnabled },
+                        fingerAlpha = { from, to -> lineAlpha(spacing, (to - from).getDistance()) },
+                    )
+                    return@let
+                }
 
                 if (isAnimationEnabled) {
                     // Draw lines between dots.

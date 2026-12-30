@@ -41,6 +41,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -104,8 +105,12 @@ internal fun ContentScope.PasswordBouncer(
 
     DisposableEffect(Unit) { onDispose { viewModel.resetTextFieldFocus() } }
 
+    val look = LocalBouncerLook.current
+    val refusal = remember { Refusal() }
+
     LaunchedEffect(animateFailure) {
         if (animateFailure) {
+            if (look != null) refusal.show()
             // We don't currently have a failure animation for password, just consume it:
             viewModel.onFailureAnimationShown()
         }
@@ -122,7 +127,10 @@ internal fun ContentScope.PasswordBouncer(
                     textStyle =
                         LocalTextStyle.current.copy(
                             textAlign =
-                                if (hasAnyTrailingIcons(viewModel, isImeSwitcherButtonVisible))
+                                if (
+                                    look != null ||
+                                        hasAnyTrailingIcons(viewModel, isImeSwitcherButtonVisible)
+                                )
                                     TextAlign.Start
                                 else TextAlign.Center
                         ),
@@ -136,6 +144,7 @@ internal fun ContentScope.PasswordBouncer(
                     textObfuscationMode = viewModel.textObfuscationMode,
                     modifier =
                         modifier
+                            .then(refusal.shake())
                             .width(dimensionResource(id = R.dimen.keyguard_password_field_width))
                             .sysuiResTag("bouncer_text_entry")
                             .focusRequester(focusRequester)
@@ -149,7 +158,24 @@ internal fun ContentScope.PasswordBouncer(
                                 }
                             },
                     trailingIcon =
-                        if (hasAnyTrailingIcons(viewModel, isImeSwitcherButtonVisible)) {
+                        if (look != null) {
+                            {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    trailingIcons(
+                                        viewModel,
+                                        color,
+                                        isImeSwitcherButtonVisible,
+                                        isPasswordRevealed,
+                                    )
+                                    HenshinSendButton(
+                                        isReady =
+                                            isInputEnabled &&
+                                                viewModel.textFieldState.text.isNotEmpty(),
+                                        onClick = viewModel::onAuthenticateKeyPressed,
+                                    )
+                                }
+                            }
+                        } else if (hasAnyTrailingIcons(viewModel, isImeSwitcherButtonVisible)) {
                             {
                                 trailingIcons(
                                     viewModel,
@@ -161,10 +187,21 @@ internal fun ContentScope.PasswordBouncer(
                         } else null,
                     shape = RoundedCornerShape(28.dp),
                     colors =
-                        OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = color,
-                            unfocusedBorderColor = color,
-                        ),
+                        if (look != null)
+                            OutlinedTextFieldDefaults.colors(
+                                focusedBorderColor =
+                                    if (refusal.isShown) look.error else look.rimTop,
+                                unfocusedBorderColor = look.rimTop,
+                                disabledBorderColor = look.rimBottom,
+                                focusedContainerColor = look.glass,
+                                unfocusedContainerColor = look.glass,
+                                disabledContainerColor = look.glass,
+                            )
+                        else
+                            OutlinedTextFieldDefaults.colors(
+                                focusedBorderColor = color,
+                                unfocusedBorderColor = color,
+                            ),
                 )
             }
         }

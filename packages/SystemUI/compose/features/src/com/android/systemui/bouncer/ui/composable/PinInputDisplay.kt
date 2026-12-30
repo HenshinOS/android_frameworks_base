@@ -144,6 +144,16 @@ fun ContentScope.PinInputDisplay(viewModel: PinBouncerViewModel, modifier: Modif
     // Override the layout direction to LTR because, even in RTL locales, digits are written from
     // left to right.
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+        if (LocalBouncerLook.current != null) {
+            if (hintedPinLength == null && viewModel.isSimAreaVisible) SimArea(viewModel)
+            HenshinPinDots(
+                viewModel,
+                hintedPinLength,
+                shapeAnimations.shapeSize,
+                pinInputModifier,
+            )
+            return@CompositionLocalProvider
+        }
         when (val length = hintedPinLength) {
             null -> RegularPinInputDisplay(viewModel, shapeAnimations, pinInputModifier)
             else -> HintingPinInputDisplay(viewModel, shapeAnimations, length, pinInputModifier)

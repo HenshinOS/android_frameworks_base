@@ -72,6 +72,7 @@ import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -124,10 +125,18 @@ fun PinPad(viewModel: PinBouncerViewModel, verticalSpacing: Dp, modifier: Modifi
     val context = LocalContext.current
     val accessibilityManager = remember(context) { AccessibilityManager.getInstance(context) }
 
+    val look = LocalBouncerLook.current
+    val digitColor = look?.glass ?: Color(context.pinDigitBg())
+    // Once there is something to confirm, the button stands out.
+    val isConfirmFilled = look != null && viewModel.enteredPinLength > 0
+
     VerticalGrid(
         columns = columns,
-        verticalSpacing = verticalSpacing,
-        horizontalSpacing = calculateHorizontalSpacingBetweenColumns(gridWidth = 300.dp),
+        // The smaller buttons of HenshinOS have more space between them in the same pad.
+        verticalSpacing = if (look != null) verticalSpacing + 6.dp else verticalSpacing,
+        horizontalSpacing =
+            if (look != null) (look.pinPad - look.pinButton * columns) / (columns - 1)
+            else calculateHorizontalSpacingBetweenColumns(gridWidth = 300.dp),
         placeRelative = false,
         modifier =
             modifier
@@ -155,7 +164,7 @@ fun PinPad(viewModel: PinBouncerViewModel, verticalSpacing: Dp, modifier: Modifi
                 scaling = buttonScaleAnimatables[index]::value,
                 isAnimationEnabled = isDigitButtonAnimationEnabled,
                 onPointerDown = viewModel::onDigitButtonDown,
-                backgroundColor = Color(context.pinDigitBg()),
+                backgroundColor = digitColor,
             )
         }
 
@@ -163,7 +172,9 @@ fun PinPad(viewModel: PinBouncerViewModel, verticalSpacing: Dp, modifier: Modifi
             icon =
                 Icon.Resource(
                     resId =
-                        if (viewModel.backspaceButtonAppearance == ActionButtonAppearance.Shown) {
+                        if (look != null) {
+                            R.drawable.ic_henshin_delete
+                        } else if (viewModel.backspaceButtonAppearance == ActionButtonAppearance.Shown) {
                             R.drawable.pin_bouncer_delete_outline
                         } else {
                             R.drawable.pin_bouncer_delete_filled
@@ -194,7 +205,8 @@ fun PinPad(viewModel: PinBouncerViewModel, verticalSpacing: Dp, modifier: Modifi
             appearance = viewModel.backspaceButtonAppearance,
             scaling = buttonScaleAnimatables[9]::value,
             elementId = "delete_button",
-            backgroundColor = Color(context.pinActionBg()),
+            backgroundColor =
+                if (look != null) Color.Transparent else Color(context.pinActionBg()),
         )
 
         DigitButton(
@@ -212,13 +224,15 @@ fun PinPad(viewModel: PinBouncerViewModel, verticalSpacing: Dp, modifier: Modifi
             scaling = buttonScaleAnimatables[10]::value,
             isAnimationEnabled = isDigitButtonAnimationEnabled,
             onPointerDown = viewModel::onDigitButtonDown,
-            backgroundColor = Color(context.pinDigitBg()),
+            backgroundColor = digitColor,
         )
 
         ActionButton(
             icon =
                 Icon.Resource(
-                    resId = R.drawable.pin_bouncer_confirm,
+                    resId =
+                        if (look != null) R.drawable.ic_henshin_confirm
+                        else R.drawable.pin_bouncer_confirm,
                     contentDescription =
                         ContentDescription.Resource(R.string.keyboardview_keycode_enter),
                 ),
@@ -228,7 +242,15 @@ fun PinPad(viewModel: PinBouncerViewModel, verticalSpacing: Dp, modifier: Modifi
             appearance = confirmButtonAppearance,
             scaling = buttonScaleAnimatables[11]::value,
             elementId = "key_enter",
-            backgroundColor = Color(context.pinActionBg()),
+            backgroundColor =
+                when {
+                    isConfirmFilled -> look.ink
+                    look != null -> look.glass
+                    else -> Color(context.pinActionBg())
+                },
+            foregroundColor =
+                if (isConfirmFilled) look.onInk
+                else look?.ink ?: colorResource(PinBouncerConstants.Color.action),
         )
     }
 }
@@ -260,7 +282,8 @@ fun DigitButton(
         onClicked = { onClicked(digit) },
         isEnabled = isInputEnabled,
         backgroundColor = backgroundColor,
-        foregroundColor = colorResource(PinBouncerConstants.Color.digit),
+        foregroundColor =
+            LocalBouncerLook.current?.ink ?: colorResource(PinBouncerConstants.Color.digit),
         isAnimationEnabled = isAnimationEnabled,
         onPointerDown = onPointerDown,
         modifier =
@@ -272,7 +295,13 @@ fun DigitButton(
     ) { contentColor ->
         BasicText(
             text = digit.toString(),
-            style = MaterialTheme.typography.labelSmallEmphasized.merge(fontSize = 32.sp),
+            style =
+                if (LocalBouncerLook.current != null)
+                    MaterialTheme.typography.titleLarge.merge(
+                        fontSize = 30.sp,
+                        fontWeight = FontWeight.Medium,
+                    )
+                else MaterialTheme.typography.labelSmallEmphasized.merge(fontSize = 32.sp),
             color = { contentColor() },
             modifier = Modifier.graphicsLayer { scaleX = textScaleX },
         )
@@ -291,11 +320,11 @@ fun ActionButton(
     appearance: ActionButtonAppearance,
     scaling: () -> Float,
     backgroundColor: Color,
+    foregroundColor: Color =
+        LocalBouncerLook.current?.ink ?: colorResource(PinBouncerConstants.Color.action),
 ) {
     val isHidden = appearance == ActionButtonAppearance.Hidden
     val hiddenAlpha by animateFloatAsState(if (isHidden) 0f else 1f, label = "Action button alpha")
-
-    val foregroundColor = colorResource(PinBouncerConstants.Color.action)
 
     val backgroundColorOrTransparentWhenHidden =
         when (appearance) {
@@ -340,6 +369,8 @@ private fun PinPadButton(
     onLongClickLabel: String? = null,
     content: @Composable (contentColor: () -> Color) -> Unit,
 ) {
+    val look = LocalBouncerLook.current
+    val buttonSize = look?.pinButton ?: pinButtonMaxSize
     val isPressed by interactionSource.collectIsPressedAsState()
     val indication = LocalIndication.current.takeUnless { isPressed }
 
@@ -357,8 +388,15 @@ private fun PinPadButton(
     // into a square with rounded corners.
     val cornerRadiusFraction: Float by
         animateFloatAsState(
-            if (isAnimationEnabled && isPressed) 0.25f else 0.5f,
+            // The buttons of HenshinOS stay round and give way instead.
+            if (look == null && isAnimationEnabled && isPressed) 0.25f else 0.5f,
             label = "PinButton round corners",
+            animationSpec = tween(animDurationMillis, easing = animEasing),
+        )
+    val press by
+        animateFloatAsState(
+            if (look != null && isAnimationEnabled && isPressed) 0.92f else 1f,
+            label = "PinButton press",
             animationSpec = tween(animDurationMillis, easing = animEasing),
         )
     val colorAnimationSpec: AnimationSpec<Color> = tween(animDurationMillis, easing = animEasing)
@@ -366,7 +404,7 @@ private fun PinPadButton(
         animateColorAsState(
             when {
                 isAnimationEnabled && isPressed ->
-                    colorResource(PinBouncerConstants.Color.bgPressed)
+                    look?.ink ?: colorResource(PinBouncerConstants.Color.bgPressed)
                 lockscreenTimeoutDeactivatePinPad() && !isEnabled ->
                     backgroundColor.copy(alpha = 0.18f)
                 else -> backgroundColor
@@ -378,7 +416,7 @@ private fun PinPadButton(
         animateColorAsState(
             when {
                 isAnimationEnabled && isPressed ->
-                    colorResource(PinBouncerConstants.Color.digitPressed)
+                    look?.onInk ?: colorResource(PinBouncerConstants.Color.digitPressed)
                 lockscreenTimeoutDeactivatePinPad() && !isEnabled ->
                     foregroundColor.copy(alpha = 0.38f)
                 else -> foregroundColor
@@ -394,13 +432,18 @@ private fun PinPadButton(
                 .thenIf(!lockscreenTimeoutDeactivatePinPad() || isEnabled) {
                     Modifier.focusRequester(FocusRequester.Default).focusable()
                 }
-                .sizeIn(maxWidth = pinButtonMaxSize, maxHeight = pinButtonMaxSize)
+                .sizeIn(maxWidth = buttonSize, maxHeight = buttonSize)
                 .aspectRatio(1f)
+                .graphicsLayer {
+                    scaleX = press
+                    scaleY = press
+                }
                 .drawBehind {
                     drawRoundRect(
                         color = containerColor,
                         cornerRadius = CornerRadius(cornerRadiusFraction * size.height),
                     )
+                    if (look != null && backgroundColor.alpha > 0f) drawRim(size.height / 2)
                 }
                 .clip(CircleShape)
                 .pinPadButtonInput(

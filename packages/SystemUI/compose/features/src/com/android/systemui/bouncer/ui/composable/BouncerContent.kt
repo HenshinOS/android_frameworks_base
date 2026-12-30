@@ -229,7 +229,13 @@ private fun ContentScope.StandardLayout(
                 // These spacers are designed to collapse when vertical space is constrained (e.g.,
                 // when the IME is visible). For this to work, the parent container of aboveFold
                 // must also be set as vertically flexible (weighted).
-                DynamicSpacer(height = 92.dp)
+                if (LocalBouncerLook.current != null) {
+                    DynamicSpacer(height = 52.dp)
+                    HenshinLock()
+                    DynamicSpacer(height = 24.dp)
+                } else {
+                    DynamicSpacer(height = 92.dp)
+                }
 
                 StatusMessage(viewModel = viewModel.message, modifier = Modifier)
 
@@ -654,7 +660,10 @@ private fun StatusMessage(viewModel: BouncerMessageViewModel, modifier: Modifier
         onDispose {}
     }
 
-    Column(modifier = modifier.fillMaxWidth()) {
+    val look = LocalBouncerLook.current
+    Column(
+        modifier.fillMaxWidth().thenIf(look != null) { Modifier.padding(horizontal = 40.dp) }
+    ) {
         message?.let { msg ->
             val animationSpec: FiniteAnimationSpec<Float> =
                 if (message?.isUpdateAnimated == true) tween() else snap()
@@ -684,7 +693,7 @@ private fun StatusMessage(viewModel: BouncerMessageViewModel, modifier: Modifier
             ) {
                 Text(
                     text = it ?: "",
-                    color = MaterialTheme.colorScheme.onSurface,
+                    color = look?.soft ?: MaterialTheme.colorScheme.onSurface,
                     style = MaterialTheme.typography.titleMediumEmphasized,
                     overflow = TextOverflow.Ellipsis,
                     maxLines = 2,

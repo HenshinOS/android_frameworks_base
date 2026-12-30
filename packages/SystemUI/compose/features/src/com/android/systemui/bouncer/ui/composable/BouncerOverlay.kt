@@ -91,11 +91,14 @@ constructor(
 
     @Composable
     override fun ContentScope.Content(modifier: Modifier) =
-        BouncerOverlay(
-            viewModel = rememberViewModel("BouncerOverlay") { contentViewModelFactory.create() },
-            dialogFactory = dialogFactory,
-            modifier = modifier.element(Bouncer.Elements.Root),
-        )
+        HenshinBouncerTheme {
+            BouncerOverlay(
+                viewModel =
+                    rememberViewModel("BouncerOverlay") { contentViewModelFactory.create() },
+                dialogFactory = dialogFactory,
+                modifier = modifier.element(Bouncer.Elements.Root),
+            )
+        }
 }
 
 @Composable
@@ -104,7 +107,8 @@ private fun ContentScope.BouncerOverlay(
     dialogFactory: SystemUIDialog.Factory,
     modifier: Modifier = Modifier,
 ) {
-    val backgroundColor = viewModel.backgroundColor
+    val backgroundColor =
+        viewModel.backgroundColor.let { LocalBouncerLook.current?.background(it) ?: it }
 
     DisposableEffect(Unit) { onDispose { viewModel.onUiDestroyed() } }
     val containerLayout = calculateContainerLayout()
