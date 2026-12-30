@@ -68,6 +68,7 @@ constructor(
     }
 
     companion object {
-        private const val LOCKSCREEN_WALLPAPER_DIM_AMOUNT = .2f
+        /** HenshinOS shows the wallpaper in the colors that it has. */
+        private const val LOCKSCREEN_WALLPAPER_DIM_AMOUNT = 0f
     }
 }
