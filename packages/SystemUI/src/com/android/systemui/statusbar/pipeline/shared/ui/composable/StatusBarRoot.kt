@@ -102,6 +102,7 @@ import com.android.systemui.henshin.statusbar.HenshinVolteDrawable
 import com.android.systemui.henshin.statusbar.HenshinVolteState
 import com.android.systemui.henshin.statusbar.HenshinNetworkTypeDrawable
 import com.android.systemui.henshin.statusbar.ClassicVolteDrawable
+import com.android.systemui.henshin.statusbar.IslandSpace
 import com.android.systemui.henshin.statusbar.StatusBarLook
 import com.android.systemui.henshin.statusbar.StatusBarStyle
 import com.android.systemui.henshin.statusbar.StatusBarTuning
@@ -343,6 +344,8 @@ fun StatusBarRoot(
                         )
                     }
                 }
+
+                IslandSpace.bind(phoneStatusBarView)
 
                 notificationIconsBinder.bindWhileAttached(
                     notificationIconContainer,
