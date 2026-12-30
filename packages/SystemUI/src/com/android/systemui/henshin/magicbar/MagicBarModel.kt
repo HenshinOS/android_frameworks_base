@@ -89,6 +89,8 @@ enum class MagicBarActionKind {
     MediaPlayPause,
     MediaNext,
     EndCall,
+    /** An action of the notification itself. [MagicBarAction.slot] tells which one. */
+    Notification,
 }
 
 data class MagicBarAction(
@@ -96,7 +98,40 @@ data class MagicBarAction(
     val label: String,
     val isDestructive: Boolean = false,
     val isPrimary: Boolean = false,
+    val slot: Int = 0,
 )
+
+/**
+ * The progress of a live notification in the parts that its app gave it, such as the legs of a
+ * trip. The [segments] add up to 1, the [points] are places from 0 to 1.
+ */
+data class MagicBarTrack(
+    val segments: List<Segment>,
+    val points: List<Point> = emptyList(),
+) {
+    data class Segment(val share: Float, val colorArgb: Int? = null)
+
+    data class Point(val position: Float, val colorArgb: Int? = null)
+
+    companion object {
+        /** Null unless there is more than one part, as a plain bar says the same then. */
+        fun of(
+            lengths: List<Pair<Int, Int?>>,
+            points: List<Pair<Int, Int?>>,
+        ): MagicBarTrack? {
+            val total = lengths.sumOf { it.first.coerceAtLeast(0) }
+            if (total <= 0 || (lengths.size < 2 && points.isEmpty())) return null
+            return MagicBarTrack(
+                lengths.filter { it.first > 0 }.map { (length, color) ->
+                    Segment(length.toFloat() / total, color)
+                },
+                points.map { (position, color) ->
+                    Point((position.toFloat() / total).coerceIn(0f, 1f), color)
+                },
+            )
+        }
+    }
+}
 
 /** Accent theme applied to compact dots, rings, waveforms, and active buttons. */
 enum class MagicBarAccent {
@@ -141,7 +176,36 @@ data class MagicBarItem(
     val tempText: String = "",
     val flashLevel: Int = 0,
     val flashMaxLevel: Int = 0,
+    /** A color from the artwork or the app, used in place of [accent]. */
+    val tintArgb: Int? = null,
+    val track: MagicBarTrack? = null,
+    /** The name of the app that this comes from. */
+    val appName: String = "",
+    /** Whether the lock screen may only tell which app this comes from. */
+    val isSensitive: Boolean = false,
+    /** Whether the details were taken out because of [isSensitive]. */
+    val isRedacted: Boolean = false,
+    /** The notification that this shows, if it is one. */
+    val notificationKey: String? = null,
 ) {
+    val actions: List<MagicBarAction>
+        get() = listOfNotNull(primaryAction, secondaryAction, tertiaryAction)
+
+    /** What the lock screen shows of this while its content is private. */
+    fun redacted(): MagicBarItem =
+        if (!isSensitive) this
+        else
+            copy(
+                title = appName.ifEmpty { title },
+                subtitle = "",
+                compactText = "",
+                badgeText = "",
+                primaryAction = null,
+                secondaryAction = null,
+                tertiaryAction = null,
+                isRedacted = true,
+            )
+
     fun isExpired(nowMs: Long): Boolean = isTransient && expiresAtMs > 0L && nowMs >= expiresAtMs
 
     /**
@@ -155,6 +219,8 @@ data class MagicBarItem(
             MagicBarCategory.Charging -> "$id|$category"
             MagicBarCategory.BatteryTemp -> "$id|$category"
             MagicBarCategory.Flashlight -> "$id|$category"
+            // The text of a live update changes with every step of it.
+            MagicBarCategory.LiveUpdate -> "$id|$category|$isChronometer"
             else ->
                 "$id|$category|$isPlaying|$isChronometer|$chronometerBaseMs|$isCountDown|$privacyFlags|$badgeText|$compactText"
         }
@@ -203,6 +269,20 @@ data class MagicBarSettings(
     }
 }
 
+/** Whether the island names what has just started, before it goes down to its icon. */
+val MagicBarCategory.isNamedOnArrival: Boolean
+    get() =
+        when (this) {
+            // These already show a time or a measure, which says more.
+            MagicBarCategory.Call,
+            MagicBarCategory.Charging,
+            MagicBarCategory.ScreenRecord,
+            MagicBarCategory.Timer,
+            MagicBarCategory.Privacy,
+            MagicBarCategory.BatteryTemp -> false
+            else -> true
+        }
+
 /** Pure output snapshot consumed by both Dynamic Island and Now Bar renderers. */
 data class MagicBarUiState(
     val settings: MagicBarSettings = MagicBarSettings.Default,
@@ -214,6 +294,9 @@ data class MagicBarUiState(
     val foregroundPackage: String = "",
     val absorbPulseToken: Long = 0L,
     val isShadeExpanded: Boolean = false,
+    /** The item that has just started, at [arrivedAtMs]. */
+    val arrivedId: String? = null,
+    val arrivedAtMs: Long = 0L,
 ) {
     val visibleItems: List<MagicBarItem>
         get() =
@@ -240,12 +323,29 @@ data class MagicBarUiState(
             return list.getOrNull(sIdx)
         }
 
+    /** Whether a position of the media is on the screen that has to go on. */
+    val needsLivePosition: Boolean
+        get() =
+            (isExpanded || isShadeExpanded) &&
+                items.any { it.category == MagicBarCategory.Media && it.isPlaying }
+
     val showIdleIsland: Boolean
         get() =
             settings.mode.usesDynamicIsland &&
                 settings.islandAlwaysOn &&
                 !(settings.hideInLandscape && isLandscape && isFullscreen) &&
                 visibleItems.isEmpty()
+
+    /** The notifications that are in the status bar already, and need no icon there. */
+    val notificationsInStatusBar: Set<String>
+        get() =
+            when {
+                showDynamicIsland -> setOfNotNull(primaryItem, secondaryItem)
+                showNowBarStatusChip -> setOfNotNull(primaryItem)
+                else -> emptySet()
+            }
+                .mapNotNull { it.notificationKey }
+                .toSet()
 
     val showDynamicIsland: Boolean
         get() =
@@ -322,6 +422,15 @@ object MagicBarFormat {
         return base.coerceIn(0.0, 100.0)
     }
 
+    fun formatClock(ms: Long): String {
+        val total = (ms / 1000L).coerceAtLeast(0L)
+        val hours = total / 3600L
+        val minutes = (total % 3600L) / 60L
+        val seconds = total % 60L
+        return if (hours > 0) "%d:%02d:%02d".format(Locale.US, hours, minutes, seconds)
+        else "%d:%02d".format(Locale.US, minutes, seconds)
+    }
+
     fun batteryTempAccent(tempTenthsC: Int): MagicBarAccent =
         when {
             tempTenthsC >= 400 -> MagicBarAccent.Red
@@ -387,6 +496,74 @@ object MagicBarQueue {
     }
 }
 
+/** Finds the color that stands for a picture. Free of Android, so that it can be tested. */
+object MagicBarColors {
+    private const val BINS = 12
+    private const val MIN_SATURATION = .22f
+    private const val MIN_VALUE = .18f
+
+    /**
+     * The most common strong color of [pixels], or null for a picture that is close to gray.
+     * Strong pixels count for more, so that a small bright subject wins over a dull ground.
+     */
+    fun pick(pixels: IntArray): Int? {
+        val weight = FloatArray(BINS)
+        val red = FloatArray(BINS)
+        val green = FloatArray(BINS)
+        val blue = FloatArray(BINS)
+        for (pixel in pixels) {
+            if (pixel ushr 24 < 128) continue
+            val r = (pixel shr 16 and 0xFF) / 255f
+            val g = (pixel shr 8 and 0xFF) / 255f
+            val b = (pixel and 0xFF) / 255f
+            val max = maxOf(r, g, b)
+            val delta = max - minOf(r, g, b)
+            val saturation = if (max > 0f) delta / max else 0f
+            if (saturation < MIN_SATURATION || max < MIN_VALUE) continue
+            val sector =
+                when (max) {
+                    r -> ((g - b) / delta + 6f) % 6f
+                    g -> (b - r) / delta + 2f
+                    else -> (r - g) / delta + 4f
+                }
+            val bin = (sector / 6f * BINS).toInt().coerceIn(0, BINS - 1)
+            val w = saturation * max
+            weight[bin] += w
+            red[bin] += r * w
+            green[bin] += g * w
+            blue[bin] += b * w
+        }
+        val best = weight.indices.maxBy { weight[it] }
+        if (weight[best] < pixels.size * .02f) return null
+        fun channel(sum: Float) = (sum / weight[best] * 255f + .5f).toInt().coerceIn(0, 255)
+        return (0xFF shl 24) or
+            (channel(red[best]) shl 16) or
+            (channel(green[best]) shl 8) or
+            channel(blue[best])
+    }
+
+    /** [argb] made light enough to be read on black, or dark enough on white. */
+    fun readable(argb: Int, onDark: Boolean): Int {
+        var r = (argb shr 16 and 0xFF) / 255f
+        var g = (argb shr 8 and 0xFF) / 255f
+        var b = (argb and 0xFF) / 255f
+        repeat(12) {
+            val luminance = .2126f * r * r + .7152f * g * g + .0722f * b * b
+            if (onDark && luminance < .32f) {
+                r += (1f - r) * .12f
+                g += (1f - g) * .12f
+                b += (1f - b) * .12f
+            } else if (!onDark && luminance > .2f) {
+                r *= .88f
+                g *= .88f
+                b *= .88f
+            }
+        }
+        fun channel(value: Float) = (value * 255f + .5f).toInt().coerceIn(0, 255)
+        return (0xFF shl 24) or (channel(r) shl 16) or (channel(g) shl 8) or channel(b)
+    }
+}
+
 /** Device-agnostic geometry calculated from DisplayCutout.boundingRectTop. */
 data class IslandCutoutGeometry(
     val centerX: Int,
@@ -396,6 +573,27 @@ data class IslandCutoutGeometry(
     val hasCutout: Boolean,
 ) {
     companion object {
+        /**
+         * The width of the island around a camera of [cutout] in its middle, all in dp. What is
+         * on one side of the camera must not reach it, so the longer side counts twice.
+         */
+        fun compactWidth(
+            leading: Float,
+            trailing: Float,
+            cutout: Float,
+            extra: Float,
+            max: Float,
+        ): Float {
+            val natural = leading + trailing + cutout + CENTER_GAP + 2 * EDGE + extra
+            val clear = 2 * (maxOf(leading, trailing) + EDGE + CAMERA_GAP) + cutout
+            return maxOf(natural, clear).coerceAtMost(max)
+        }
+
+        /** The space from the round ends of the island to what is in it. */
+        const val EDGE = 10f
+        private const val CENTER_GAP = 10f
+        private const val CAMERA_GAP = 5f
+
         fun compute(
             screenWidthPx: Int,
             cutoutLeft: Int,

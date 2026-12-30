@@ -10,13 +10,13 @@ import android.app.AlarmManager
 import android.app.Notification
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
+import android.content.ComponentCallbacks
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.res.Configuration
 import android.database.ContentObserver
 import android.graphics.Bitmap
-import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Icon
 import android.media.AudioManager
 import android.media.projection.StopReason
@@ -25,34 +25,39 @@ import android.os.BatteryManager
 import android.os.Bundle
 import android.os.Handler
 import android.os.SystemClock
+import android.os.UserHandle
 import android.provider.AlarmClock
 import android.provider.Settings
 import android.service.notification.ZenModeConfig
 import android.text.format.DateFormat
+import android.view.Display
+import com.android.app.displaylib.PerDisplayRepository
 import com.android.systemui.CoreStartable
 import com.android.systemui.dagger.SysUISingleton
 import com.android.systemui.dagger.qualifiers.Application
+import com.android.systemui.dagger.qualifiers.Background
 import com.android.systemui.dagger.qualifiers.Main
+import com.android.systemui.display.dagger.SystemUIDisplaySubcomponent
 import com.android.systemui.flashlight.domain.interactor.FlashlightInteractor
 import com.android.systemui.flashlight.shared.model.FlashlightModel
 import com.android.systemui.media.controls.data.repository.MediaDataRepository
-import com.android.systemui.media.controls.shared.model.MediaData
 import com.android.systemui.plugins.ActivityStarter
 import com.android.systemui.privacy.PrivacyItem
 import com.android.systemui.privacy.PrivacyItemController
 import com.android.systemui.privacy.PrivacyType
+import com.android.systemui.res.R
 import com.android.systemui.shade.domain.interactor.ShadeInteractor
 import com.android.systemui.shared.system.ActivityManagerWrapper
 import com.android.systemui.shared.system.TaskStackChangeListener
 import com.android.systemui.shared.system.TaskStackChangeListeners
+import com.android.systemui.statusbar.NotificationLockscreenUserManager
 import com.android.systemui.statusbar.chips.mediaprojection.domain.interactor.MediaProjectionChipInteractor
-import com.android.systemui.statusbar.notification.collection.notifcollection.CommonNotifCollection
-import com.android.systemui.statusbar.notification.domain.interactor.ActiveNotificationsInteractor
 import com.android.systemui.statusbar.chips.mediaprojection.domain.model.ProjectionChipModel
 import com.android.systemui.statusbar.chips.screenrecord.domain.interactor.ScreenRecordChipInteractor
 import com.android.systemui.statusbar.chips.screenrecord.domain.model.ScreenRecordChipModel
-import com.android.systemui.statusbar.notification.promoted.domain.interactor.PromotedNotificationsInteractor
-import com.android.systemui.statusbar.notification.promoted.shared.model.PromotedNotificationContentModel
+import com.android.systemui.statusbar.notification.collection.notifcollection.CommonNotifCollection
+import com.android.systemui.statusbar.notification.domain.interactor.ActiveNotificationsInteractor
+import com.android.systemui.statusbar.notification.shared.CallType
 import com.android.systemui.statusbar.phone.ongoingcall.domain.interactor.OngoingCallInteractor
 import com.android.systemui.statusbar.phone.ongoingcall.shared.model.OngoingCallModel
 import com.android.systemui.statusbar.policy.BatteryController
@@ -61,6 +66,7 @@ import com.android.systemui.statusbar.policy.CastController
 import com.android.systemui.statusbar.policy.DataSaverController
 import com.android.systemui.statusbar.policy.FlashlightController
 import com.android.systemui.statusbar.policy.HotspotController
+import com.android.systemui.statusbar.policy.KeyguardStateController
 import com.android.systemui.statusbar.policy.NextAlarmController
 import com.android.systemui.statusbar.policy.RotationLockController
 import com.android.systemui.statusbar.policy.ZenModeController
@@ -68,9 +74,17 @@ import com.android.systemui.statusbar.policy.vpn.domain.interactor.VpnInteractor
 import java.util.Date
 import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
+import kotlin.math.abs
+import kotlin.math.roundToInt
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * Central SysUISingleton aggregator wiring existing Android 17 / HenshinOS controllers &
@@ -98,18 +112,26 @@ constructor(
     private val ongoingCallInteractor: OngoingCallInteractor,
     private val screenRecordChipInteractor: ScreenRecordChipInteractor,
     private val mediaProjectionChipInteractor: MediaProjectionChipInteractor,
-    private val promotedNotificationsInteractor: PromotedNotificationsInteractor,
     private val mediaDataRepository: MediaDataRepository,
     private val activeNotificationsInteractor: ActiveNotificationsInteractor,
     private val shadeInteractor: ShadeInteractor,
     private val commonNotifCollection: CommonNotifCollection,
     private val flashlightInteractor: FlashlightInteractor,
+    @Background private val bgDispatcher: CoroutineDispatcher,
+    private val keyguardStateController: KeyguardStateController,
+    private val lockscreenUserManager: NotificationLockscreenUserManager,
+    private val displays: PerDisplayRepository<SystemUIDisplaySubcomponent>,
 ) : CoreStartable, MagicBarActionHandler {
 
     private val overlay = DynamicIslandOverlay(context)
+    private val notifications = LiveNotifications(context, activityStarter, keyguardStateController)
     private val pendingIntents = ConcurrentHashMap<String, PendingIntent>()
     private val mediaControllers = ConcurrentHashMap<String, MediaController>()
     private val packageMap = ConcurrentHashMap<String, String>()
+    private var liveIds = emptySet<String>()
+    private var mediaArt: Pair<Icon?, Pair<Bitmap?, Int?>>? = null
+    /** Whether a measure of the battery is shown that has to be read again and again. */
+    private val readsBattery = MutableStateFlow(false)
     private var lastPluggedIn = false
     private var lastBtConnected = false
     private var lastRingerMode = -1
@@ -140,19 +162,20 @@ constructor(
                 }
                 if (mode != lastRingerMode) {
                     lastRingerMode = mode
-                    val (title, badge, accent) =
+                    val (title, accent) =
                         when (mode) {
-                            AudioManager.RINGER_MODE_SILENT -> Triple("Silent", "OFF", MagicBarAccent.Amber)
-                            AudioManager.RINGER_MODE_VIBRATE -> Triple("Vibrate", "VIB", MagicBarAccent.Purple)
-                            else -> Triple("Ring", "ON", MagicBarAccent.Cyan)
+                            AudioManager.RINGER_MODE_SILENT ->
+                                R.string.henshin_mb_silent to MagicBarAccent.Amber
+                            AudioManager.RINGER_MODE_VIBRATE ->
+                                R.string.henshin_mb_vibrate to MagicBarAccent.Purple
+                            else -> R.string.henshin_mb_ring to MagicBarAccent.Cyan
                         }
                     MagicBarHub.pushTransient(
                         MagicBarItem(
                             id = "sys_ringer",
                             category = MagicBarCategory.Ringer,
-                            title = title,
-                            subtitle = "Sound mode changed",
-                            badgeText = badge,
+                            title = text(title),
+                            subtitle = text(R.string.henshin_mb_sound_mode),
                             accent = accent,
                         ),
                         durationMs = 2400L,
@@ -175,65 +198,84 @@ constructor(
             }
         }
 
-        // Watch orientation changes via a lightweight periodic/config check.
-        scope.launch {
-            while (true) {
-                updateEnvironment()
-                delay(1500L)
+        context.registerComponentCallbacks(
+            object : ComponentCallbacks {
+                override fun onConfigurationChanged(newConfig: Configuration) = updateEnvironment()
+
+                @Deprecated("Deprecated in Java") override fun onLowMemory() {}
+            }
+        )
+        displays[Display.DEFAULT_DISPLAY]?.let { display ->
+            scope.launch {
+                display.statusBarModeRepo.isInFullscreenMode.collect { updateEnvironment() }
             }
         }
 
         registerPolicyCallbacks()
         collectInteractors()
+        watchLockscreen()
         registerRingerBroadcast()
         registerForegroundAppWatcher()
 
-        // Live media position so the expanded player can show a real scrubber without flickering
-        // the compact Dynamic Island (assets map & updatedAtMs are kept untouched).
+        // The position in a song goes on only while there is a card to show it.
         scope.launch {
-            while (true) {
-                delay(1000L)
-                val m = MagicBarHub.uiState.value.items.firstOrNull { it.id == "sys_media" } ?: continue
-                if (!m.isPlaying) continue
-                val key = m.mediaKey ?: continue
-                val (pos, dur) = mediaPosition(key)
-                if (dur > 0L && kotlin.math.abs(pos - m.positionMs) >= 250L) {
-                    MagicBarHub.upsertPersistent(
-                        m.copy(positionMs = pos, durationMs = dur, progress = pos.toFloat() / dur)
-                    )
-                }
-            }
-        }
-
-        // Live battery wattage / decimal % while charging, plus Now Bar always-on battery temp.
-        scope.launch {
-            var tick = 0
-            while (true) {
-                delay(2000L)
-                tick++
-                if (batteryController.isPluggedIn) {
-                    val item = buildChargingItem(currentBatteryLevel())
-                    if (chargingPersistentEnabled) {
-                        MagicBarHub.upsertPersistent(item)
-                    } else if (MagicBarHub.uiState.value.items.any { it.id == "sys_charging" }) {
-                        MagicBarHub.updateTransientInPlace(item)
+            MagicBarHub.uiState
+                .map { it.needsLivePosition }
+                .distinctUntilChanged()
+                .collectLatest { isNeeded ->
+                    while (isNeeded) {
+                        updateMediaPosition()
+                        delay(1000L)
                     }
                 }
-                if (tick % 2 == 0) {
+        }
+
+        scope.launch {
+            readsBattery.collectLatest { isNeeded ->
+                while (isNeeded) {
+                    delay(2000L)
+                    if (batteryController.isPluggedIn) updateChargingItem()
                     syncBatteryTempItem()
                 }
             }
         }
     }
 
-    private fun isIndonesian(): Boolean = java.util.Locale.getDefault().language == "in"
+    private fun updateMediaPosition() {
+        val media = MagicBarHub.uiState.value.items.firstOrNull { it.id == ID_MEDIA } ?: return
+        if (!media.isPlaying) return
+        val (position, duration) = mediaPosition(media.mediaKey ?: return)
+        if (duration > 0L && abs(position - media.positionMs) >= 250L) {
+            MagicBarHub.upsertPersistent(
+                media.copy(
+                    positionMs = position,
+                    durationMs = duration,
+                    progress = position.toFloat() / duration,
+                )
+            )
+        }
+    }
+
+    private fun updateChargingItem() {
+        val isShown = MagicBarHub.uiState.value.items.any { it.id == "sys_charging" }
+        if (!chargingPersistentEnabled && !isShown) return
+        val item = buildChargingItem(currentBatteryLevel())
+        if (chargingPersistentEnabled) MagicBarHub.upsertPersistent(item)
+        else MagicBarHub.updateTransientInPlace(item)
+    }
+
+    private fun updateBatteryReading() {
+        readsBattery.value =
+            currentMode.isEnabled &&
+                (batteryController.isPluggedIn ||
+                    (currentMode == MagicBarMode.NowBar && nowBarTempAlwaysOn))
+    }
+
+    private fun text(id: Int, vararg args: Any): String = context.getString(id, *args)
 
     private fun connectedLabel(n: Int): String =
-        when {
-            n <= 0 -> if (isIndonesian()) "Aktif" else "On"
-            isIndonesian() -> "Tersambung $n"
-            else -> "Connected $n"
-        }
+        if (n <= 0) text(R.string.henshin_mb_on)
+        else context.resources.getQuantityString(R.plurals.henshin_mb_devices, n, n)
 
     private fun mediaPosition(key: String): Pair<Long, Long> {
         val c = mediaControllers[key] ?: return 0L to 0L
@@ -294,30 +336,19 @@ constructor(
 
     private fun buildChargingItem(fallbackLevel: Int): MagicBarItem {
         val t = readBatteryTelemetry(fallbackLevel)
-        val id = isIndonesian()
-        val statusText =
+        val status =
             when {
-                t.isFull -> if (id) "Baterai penuh" else "Battery full"
-                t.watts >= 18.0 -> if (id) "Pengisian cepat" else "Fast charging"
-                t.watts >= 1.0 -> if (id) "Mengisi daya" else "Charging"
-                else -> if (id) "Daya terhubung" else "Power connected"
+                t.isFull -> R.string.henshin_mb_battery_full
+                t.watts >= 18.0 -> R.string.henshin_mb_charging_fast
+                t.watts >= 1.0 -> R.string.henshin_mb_charging
+                else -> R.string.henshin_mb_power_connected
             }
         val subtitle =
-            buildString {
-                append(t.wattText)
-                if (t.tempText.isNotEmpty()) {
-                    append(" • ")
-                    append(t.tempText)
-                }
-                append(" • ")
-                append(statusText)
-            }
+            listOf(t.wattText, t.tempText).filter { it.isNotEmpty() }.joinToString(" · ")
         return MagicBarItem(
             id = "sys_charging",
             category = MagicBarCategory.Charging,
-            title =
-                if (t.isFull) (if (id) "Terisi penuh" else "Fully charged")
-                else (if (id) "Mengisi daya" else "Charging"),
+            title = text(status),
             subtitle = subtitle,
             badgeText = t.wattText,
             compactText = t.decimalPctText,
@@ -331,6 +362,7 @@ constructor(
     }
 
     private fun syncChargingState(pluggedIn: Boolean, level: Int, justPluggedIn: Boolean) {
+        updateBatteryReading()
         if (!pluggedIn) {
             MagicBarHub.removePersistent("sys_charging")
             return
@@ -354,25 +386,26 @@ constructor(
         }
         val t = readBatteryTelemetry(currentBatteryLevel())
         if (t.tempTenthsC <= 0) return
-        val id = isIndonesian()
         val band =
-            when {
-                t.tempTenthsC >= 400 -> if (id) "Panas" else "Warm/Hot"
-                t.tempTenthsC >= 355 -> if (id) "Hangat" else "Warm"
-                else -> if (id) "Normal" else "Cool"
-            }
+            text(
+                when {
+                    t.tempTenthsC >= 400 -> R.string.henshin_mb_temp_hot
+                    t.tempTenthsC >= 355 -> R.string.henshin_mb_temp_warm
+                    else -> R.string.henshin_mb_temp_normal
+                }
+            )
         val voltageText =
             if (t.voltageMv > 0) {
                 String.format(java.util.Locale.US, "%.2f V", t.voltageMv / 1000.0).replace('.', ',')
             } else {
                 ""
             }
-        val subtitle = if (voltageText.isNotEmpty()) "$band • $voltageText" else band
+        val subtitle = if (voltageText.isNotEmpty()) "$band · $voltageText" else band
         MagicBarHub.upsertPersistent(
             MagicBarItem(
                 id = "sys_battery_temp",
                 category = MagicBarCategory.BatteryTemp,
-                title = if (id) "Suhu Baterai" else "Battery Temp",
+                title = text(R.string.henshin_mb_battery_temp),
                 subtitle = subtitle,
                 badgeText = t.tempText,
                 compactText = t.tempText,
@@ -388,35 +421,28 @@ constructor(
             MagicBarHub.removePersistent("sys_flashlight")
             return
         }
-        val id = isIndonesian()
         val hasLevels = maxLevel > 1 && level > 0
-        val pct = if (hasLevels) ((level.toFloat() / maxLevel.toFloat()) * 100f).toInt().coerceIn(1, 100) else 0
-        val subtitle =
-            when {
-                hasLevels && id -> "Kecerahan $pct% • Ketuk untuk mengatur"
-                hasLevels -> "Brightness $pct% • Tap to adjust"
-                id -> "Ketuk tombol untuk mematikan"
-                else -> "Tap button to turn off"
-            }
+        val pct = if (hasLevels) (level * 100f / maxLevel).roundToInt().coerceIn(1, 100) else 0
+        val off =
+            MagicBarAction(
+                MagicBarActionKind.TurnOffFlashlight,
+                text(R.string.henshin_mb_turn_off),
+                isPrimary = true,
+            )
         MagicBarHub.upsertPersistent(
             MagicBarItem(
                 id = "sys_flashlight",
                 category = MagicBarCategory.Flashlight,
-                title = if (id) "Senter Aktif" else "Flashlight On",
-                subtitle = subtitle,
-                badgeText = if (hasLevels) "$pct%" else (if (id) "AKTIF" else "ON"),
-                compactText = if (hasLevels) "$pct%" else (if (id) "Senter" else "Torch"),
+                title = text(R.string.henshin_mb_flashlight),
+                subtitle = if (hasLevels) "" else text(R.string.henshin_mb_on),
+                badgeText = if (hasLevels) "$pct%" else "",
                 progress = if (hasLevels) level.toFloat() / maxLevel.toFloat() else null,
                 accent = MagicBarAccent.Amber,
                 flashLevel = level,
                 flashMaxLevel = maxLevel,
                 primaryAction =
-                    if (hasLevels) MagicBarAction(MagicBarActionKind.FlashlightDim, "−")
-                    else MagicBarAction(MagicBarActionKind.TurnOffFlashlight, if (id) "Matikan" else "Turn Off", isPrimary = true),
-                secondaryAction =
-                    if (hasLevels)
-                        MagicBarAction(MagicBarActionKind.TurnOffFlashlight, if (id) "Matikan" else "Turn Off", isPrimary = true)
-                    else null,
+                    if (hasLevels) MagicBarAction(MagicBarActionKind.FlashlightDim, "−") else off,
+                secondaryAction = if (hasLevels) off else null,
                 tertiaryAction =
                     if (hasLevels) MagicBarAction(MagicBarActionKind.FlashlightBrighten, "+")
                     else null,
@@ -427,7 +453,9 @@ constructor(
     private fun updateEnvironment() {
         val isLand = context.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
         val prevLand = MagicBarHub.uiState.value.isLandscape
-        MagicBarHub.updateEnvironment(isLandscape = isLand, isFullscreen = false)
+        val isFullscreen =
+            displays[Display.DEFAULT_DISPLAY]?.statusBarModeRepo?.isInFullscreenMode?.value == true
+        MagicBarHub.updateEnvironment(isLandscape = isLand, isFullscreen = isFullscreen)
         if (isLand != prevLand) {
             mainHandler.post { overlay.refreshLayout() }
         }
@@ -505,6 +533,28 @@ constructor(
         )
         syncChargingState(batteryController.isPluggedIn, currentBatteryLevel(), justPluggedIn = false)
         syncBatteryTempItem()
+        updateBatteryReading()
+    }
+
+    private fun watchLockscreen() {
+        fun update() =
+            MagicBarHub.updateLockscreen(
+                isShowing = keyguardStateController.isShowing,
+                hidesDetails =
+                    keyguardStateController.isMethodSecure &&
+                        !keyguardStateController.canDismissLockScreen() &&
+                        !lockscreenUserManager.userAllowsPrivateNotificationsInPublic(
+                            ActivityManager.getCurrentUser()
+                        ),
+            )
+        keyguardStateController.addCallback(
+            object : KeyguardStateController.Callback {
+                override fun onKeyguardShowingChanged() = update()
+
+                override fun onUnlockedChanged() = update()
+            }
+        )
+        update()
     }
 
     private fun registerRingerBroadcast() {
@@ -589,15 +639,23 @@ constructor(
                             MagicBarItem(
                                 id = "sys_hotspot",
                                 category = MagicBarCategory.Hotspot,
-                                title = if (isIndonesian()) "Hotspot Aktif" else "Hotspot Active",
+                                title = text(R.string.henshin_mb_hotspot),
                                 subtitle = devs,
-                                badgeText = devs,
-                                compactText = devs,
+                                badgeText = if (numDevices > 0) "$numDevices" else "",
+                                compactText = text(R.string.henshin_mb_on),
                                 count = numDevices,
                                 accent = MagicBarAccent.Cyan,
                                 primaryAction =
-                                    MagicBarAction(MagicBarActionKind.TurnOffHotspot, "Turn Off", isDestructive = true),
-                                secondaryAction = MagicBarAction(MagicBarActionKind.OpenApp, "Settings"),
+                                    MagicBarAction(
+                                        MagicBarActionKind.TurnOffHotspot,
+                                        text(R.string.henshin_mb_turn_off),
+                                        isPrimary = true,
+                                    ),
+                                secondaryAction =
+                                    MagicBarAction(
+                                        MagicBarActionKind.OpenApp,
+                                        text(R.string.henshin_settings),
+                                    ),
                                 updatedAtMs = SystemClock.elapsedRealtime(),
                             )
                         )
@@ -649,13 +707,12 @@ constructor(
                     MagicBarItem(
                         id = "sys_data_saver",
                         category = MagicBarCategory.DataSaver,
-                        title = "Data Saver On",
-                        subtitle = "Background data restricted",
-                        badgeText = "ON",
-                        compactText = "Saver",
+                        title = text(R.string.henshin_mb_data_saver),
+                        subtitle = text(R.string.henshin_mb_data_saver_text),
+                        compactText = text(R.string.henshin_mb_on),
                         accent = MagicBarAccent.Blue,
                         primaryAction =
-                            MagicBarAction(MagicBarActionKind.TurnOffDataSaver, "Turn Off", isPrimary = true),
+                            MagicBarAction(MagicBarActionKind.TurnOffDataSaver, text(R.string.henshin_mb_turn_off), isPrimary = true),
                         updatedAtMs = SystemClock.elapsedRealtime(),
                     )
                 )
@@ -678,12 +735,12 @@ constructor(
                     MagicBarItem(
                         id = "sys_alarm",
                         category = MagicBarCategory.Alarm,
-                        title = "Alarm at $formatted",
-                        subtitle = "Rings in $minsLeft min",
+                        title = text(R.string.henshin_mb_alarm, formatted),
+                        subtitle = text(R.string.henshin_mb_alarm_in, minsLeft.toInt()),
                         badgeText = formatted,
                         compactText = formatted,
                         accent = MagicBarAccent.Amber,
-                        primaryAction = MagicBarAction(MagicBarActionKind.OpenAlarmApp, "Open Clock", isPrimary = true),
+                        primaryAction = MagicBarAction(MagicBarActionKind.OpenAlarmApp, text(R.string.henshin_mb_open_clock), isPrimary = true),
                         updatedAtMs = SystemClock.elapsedRealtime(),
                     )
                 )
@@ -708,13 +765,13 @@ constructor(
                                 id = "sys_bt",
                                 category = MagicBarCategory.Bluetooth,
                                 title = name,
-                                subtitle = "Bluetooth connected",
-                                badgeText = lvl?.let { "$it%" } ?: "BT",
+                                subtitle = text(R.string.henshin_mb_bluetooth),
+                                badgeText = lvl?.let { "$it%" }.orEmpty(),
                                 compactText = name.take(10),
                                 level = lvl,
                                 accent = MagicBarAccent.Blue,
                                 primaryAction =
-                                    MagicBarAction(MagicBarActionKind.OpenBluetoothSettings, "Settings"),
+                                    MagicBarAction(MagicBarActionKind.OpenBluetoothSettings, text(R.string.henshin_settings)),
                             ),
                             durationMs = 3200L,
                         )
@@ -733,13 +790,11 @@ constructor(
                     MagicBarItem(
                         id = "sys_cast",
                         category = MagicBarCategory.Cast,
-                        title = active.name?.takeIf { it.isNotBlank() } ?: "Casting Screen",
-                        subtitle = active.description ?: "Connected",
-                        badgeText = "CAST",
-                        compactText = "Cast",
+                        title = active.name?.takeIf { it.isNotBlank() } ?: text(R.string.henshin_mb_casting),
+                        subtitle = active.description ?: text(R.string.henshin_mb_connected),
                         castDeviceId = active.id,
                         accent = MagicBarAccent.Cyan,
-                        primaryAction = MagicBarAction(MagicBarActionKind.StopCast, "Stop Cast", isDestructive = true),
+                        primaryAction = MagicBarAction(MagicBarActionKind.StopCast, text(R.string.henshin_mb_stop), isDestructive = true),
                         updatedAtMs = SystemClock.elapsedRealtime(),
                     )
                 )
@@ -757,9 +812,11 @@ constructor(
                     MagicBarItem(
                         id = "sys_rotation",
                         category = MagicBarCategory.Rotation,
-                        title = if (locked) "Rotation Locked" else "Auto-Rotate",
-                        subtitle = if (locked) "Portrait lock enabled" else "Orientation unlocked",
-                        badgeText = if (locked) "LOCK" else "AUTO",
+                        title =
+                            text(
+                                if (locked) R.string.henshin_mb_rotation_locked
+                                else R.string.henshin_mb_rotation_auto
+                            ),
                         accent = MagicBarAccent.Cyan,
                     ),
                     durationMs = 2100L,
@@ -773,20 +830,20 @@ constructor(
             object : PrivacyItemController.Callback {
                 override fun onPrivacyItemsChanged(privacyItems: List<PrivacyItem>) {
                     var flags = 0
-                    var label = ""
+                    var label = 0
                     for (p in privacyItems) {
                         when (p.privacyType) {
                             PrivacyType.TYPE_CAMERA -> {
                                 flags = flags or MagicBarQueue.PRIVACY_CAMERA
-                                label = "Camera"
+                                label = R.string.henshin_mb_camera
                             }
                             PrivacyType.TYPE_MICROPHONE -> {
                                 flags = flags or MagicBarQueue.PRIVACY_MIC
-                                if (label.isEmpty()) label = "Microphone"
+                                if (label == 0) label = R.string.henshin_mb_microphone
                             }
                             PrivacyType.TYPE_LOCATION -> {
                                 flags = flags or MagicBarQueue.PRIVACY_LOCATION
-                                if (label.isEmpty()) label = "Location"
+                                if (label == 0) label = R.string.henshin_mb_location
                             }
                             else -> Unit
                         }
@@ -796,9 +853,15 @@ constructor(
                             MagicBarItem(
                                 id = "sys_privacy",
                                 category = MagicBarCategory.Privacy,
-                                title = "$label in use",
-                                subtitle = privacyItems.firstOrNull()?.application?.packageName ?: "",
-                                compactText = label,
+                                title = text(label),
+                                subtitle =
+                                    text(
+                                        R.string.henshin_mb_used_by,
+                                        notifications.appName(
+                                            privacyItems.first().application.packageName,
+                                            UserHandle.getUserId(privacyItems.first().application.uid),
+                                        ),
+                                    ),
                                 privacyFlags = flags,
                                 accent =
                                     if ((flags and MagicBarQueue.PRIVACY_CAMERA) != 0) MagicBarAccent.Emerald
@@ -820,14 +883,14 @@ constructor(
             MagicBarItem(
                 id = "sys_battery_saver",
                 category = MagicBarCategory.BatterySaver,
-                title = "Battery Saver",
-                subtitle = "$level% remaining • Performance limited",
+                title = text(R.string.henshin_mb_battery_saver),
+                subtitle = text(R.string.henshin_mb_battery_saver_text),
                 badgeText = "$level%",
                 compactText = "$level%",
                 level = level,
                 accent = MagicBarAccent.Amber,
                 primaryAction =
-                    MagicBarAction(MagicBarActionKind.TurnOffBatterySaver, "Turn Off", isPrimary = true),
+                    MagicBarAction(MagicBarActionKind.TurnOffBatterySaver, text(R.string.henshin_mb_turn_off), isPrimary = true),
                 updatedAtMs = SystemClock.elapsedRealtime(),
             )
         )
@@ -837,18 +900,17 @@ constructor(
         if (zen != Settings.Global.ZEN_MODE_OFF) {
             val raw = config?.manualRule?.enabler?.takeIf { it.isNotBlank() }
             val subtitle =
-                if (raw != null && !raw.contains(".")) raw else "Notifications silenced"
+                if (raw != null && !raw.contains(".")) raw else text(R.string.henshin_mb_dnd_text)
             MagicBarHub.upsertPersistent(
                 MagicBarItem(
                     id = "sys_dnd",
                     category = MagicBarCategory.Dnd,
-                    title = "Do Not Disturb",
+                    title = text(R.string.henshin_mb_dnd),
                     subtitle = subtitle,
-                    badgeText = "DND",
-                    compactText = "DND",
+                    compactText = text(R.string.henshin_mb_on),
                     accent = MagicBarAccent.Purple,
                     primaryAction =
-                        MagicBarAction(MagicBarActionKind.TurnOffDnd, "Turn Off", isPrimary = true),
+                        MagicBarAction(MagicBarActionKind.TurnOffDnd, text(R.string.henshin_mb_turn_off), isPrimary = true),
                     updatedAtMs = SystemClock.elapsedRealtime(),
                 )
             )
@@ -892,12 +954,15 @@ constructor(
                         MagicBarItem(
                             id = "sys_vpn",
                             category = MagicBarCategory.Vpn,
-                            title = "VPN Connected",
-                            subtitle = if (vpn.isValidated) "Traffic encrypted & verified" else "Connecting...",
-                            badgeText = "VPN",
-                            compactText = "VPN",
+                            title = text(R.string.henshin_mb_vpn),
+                            subtitle =
+                                text(
+                                    if (vpn.isValidated) R.string.henshin_mb_connected
+                                    else R.string.henshin_mb_connecting
+                                ),
+                            compactText = text(R.string.henshin_mb_on),
                             accent = MagicBarAccent.Blue,
-                            primaryAction = MagicBarAction(MagicBarActionKind.OpenVpnSettings, "Manage"),
+                            primaryAction = MagicBarAction(MagicBarActionKind.OpenVpnSettings, text(R.string.henshin_settings)),
                             updatedAtMs = SystemClock.elapsedRealtime(),
                         )
                     )
@@ -919,24 +984,35 @@ constructor(
                             } else {
                                 SystemClock.elapsedRealtime()
                             }
+                        val entry = commonNotifCollection.getEntry(state.notificationKey)
+                        val call = entry?.let { notifications.call(it, state.appName) }
                         state.intent?.let { pendingIntents["sys_call"] = it }
                         packageMap["sys_call"] = state.packageName
                         MagicBarHub.upsertPersistent(
                             MagicBarItem(
                                 id = "sys_call",
                                 category = MagicBarCategory.Call,
-                                title = state.appName.ifBlank { "Active Call" },
-                                subtitle = "Ongoing call",
+                                title = call?.name ?: state.appName,
+                                subtitle =
+                                    if (call?.name == null) text(R.string.henshin_mb_call)
+                                    else state.appName,
+                                appName = state.appName,
+                                isSensitive = entry != null && notifications.isSensitive(entry),
+                                notificationKey = state.notificationKey,
                                 packageName = state.packageName,
                                 isChronometer = state.startTimeMs > 0L,
                                 chronometerBaseMs = elapsedStart,
                                 accent = MagicBarAccent.Emerald,
-                                primaryAction = MagicBarAction(MagicBarActionKind.OpenApp, "Return to Call", isPrimary = true),
-                                updatedAtMs = SystemClock.elapsedRealtime(),
-                            )
+                                primaryAction = call?.actions?.getOrNull(0),
+                                secondaryAction = call?.actions?.getOrNull(1),
+                                tertiaryAction = call?.actions?.getOrNull(2),
+                                updatedAtMs = elapsedStart,
+                            ),
+                            asset = call?.asset,
                         )
                     }
                     OngoingCallModel.NoCall -> {
+                        notifications.forget("sys_call")
                         pendingIntents.remove("sys_call")
                         packageMap.remove("sys_call")
                         MagicBarHub.removePersistent("sys_call")
@@ -955,15 +1031,17 @@ constructor(
                             MagicBarItem(
                                 id = "sys_screen_record",
                                 category = MagicBarCategory.ScreenRecord,
-                                title = "Screen Recording",
+                                title = text(R.string.henshin_mb_recording),
                                 subtitle =
-                                    if (rec.recordedTask != null) "Recording single app"
-                                    else "Recording entire screen",
+                                    text(
+                                        if (rec.recordedTask != null) R.string.henshin_mb_recording_app
+                                        else R.string.henshin_mb_recording_screen
+                                    ),
                                 isChronometer = true,
                                 chronometerBaseMs = recordStartElapsedMs,
                                 accent = MagicBarAccent.Red,
                                 primaryAction =
-                                    MagicBarAction(MagicBarActionKind.StopScreenRecord, "Stop", isDestructive = true),
+                                    MagicBarAction(MagicBarActionKind.StopScreenRecord, text(R.string.henshin_mb_stop), isDestructive = true),
                                 updatedAtMs = SystemClock.elapsedRealtime(),
                             )
                         )
@@ -974,9 +1052,8 @@ constructor(
                             MagicBarItem(
                                 id = "sys_screen_record",
                                 category = MagicBarCategory.ScreenRecord,
-                                title = "Starting Recording",
-                                subtitle = "Get ready...",
-                                badgeText = "REC",
+                                title = text(R.string.henshin_mb_recording),
+                                subtitle = text(R.string.henshin_mb_recording_soon),
                                 accent = MagicBarAccent.Red,
                                 updatedAtMs = SystemClock.elapsedRealtime(),
                             )
@@ -999,9 +1076,16 @@ constructor(
                         MagicBarItem(
                             id = "sys_projection",
                             category = if (isCast) MagicBarCategory.Cast else MagicBarCategory.ScreenRecord,
-                            title = if (isCast) "Casting Display" else "Sharing Screen",
-                            subtitle = proj.projectionState.hostPackage,
-                            badgeText = if (isCast) "CAST" else "SHARE",
+                            title =
+                                text(
+                                    if (isCast) R.string.henshin_mb_casting
+                                    else R.string.henshin_mb_sharing
+                                ),
+                            subtitle =
+                                notifications.appName(
+                                    proj.projectionState.hostPackage,
+                                    ActivityManager.getCurrentUser(),
+                                ),
                             packageName = proj.projectionState.hostPackage,
                             accent = if (isCast) MagicBarAccent.Cyan else MagicBarAccent.Red,
                             updatedAtMs = SystemClock.elapsedRealtime(),
@@ -1013,40 +1097,29 @@ constructor(
             }
         }
 
-        // Promoted Notifications (Android 17 Live Updates: Delivery, Navigation, Timer, Progress)
+        // Notifications that their apps keep up to date: deliveries, trips, matches, downloads.
         scope.launch {
-            promotedNotificationsInteractor.aodPromotedNotification.collect { model ->
-                val priv = model?.privateVersion
-                if (
-                    priv == null ||
-                        priv.style == PromotedNotificationContentModel.Style.Ineligible ||
-                        CLOCK_PACKAGES.any { priv.identity.key.contains(it) }
-                ) {
-                    MagicBarHub.removePersistent("sys_promoted")
-                    return@collect
+            activeNotificationsInteractor.promotedOngoingNotifications.collect { active ->
+                val shown =
+                    active
+                        .filter { it.callType == CallType.None && it.packageName !in CLOCK_PACKAGES }
+                        .mapNotNull { model ->
+                            commonNotifCollection.getEntry(model.key)?.let {
+                                notifications.live(model, it)
+                            }
+                        }
+                        .take(MAX_LIVE)
+                val ids = shown.map { it.item.id }.toSet()
+                for (id in liveIds - ids) {
+                    notifications.forget(id)
+                    pendingIntents.remove(id)
+                    MagicBarHub.removePersistent(id)
                 }
-                val isTimer = priv.time is PromotedNotificationContentModel.When.Chronometer && priv.time.isCountDown
-                val progressFrac =
-                    priv.oldProgress?.takeIf { it.max > 0 && !it.isIndeterminate }?.let {
-                        it.progress.toFloat() / it.max.toFloat()
-                    }
-                val chrono = priv.time as? PromotedNotificationContentModel.When.Chronometer
-                MagicBarHub.upsertPersistent(
-                    MagicBarItem(
-                        id = "sys_promoted",
-                        category = if (isTimer) MagicBarCategory.Timer else MagicBarCategory.LiveUpdate,
-                        title = priv.title?.toString()?.takeIf { it.isNotBlank() } ?: priv.appName?.toString() ?: "Live Update",
-                        subtitle = priv.text?.toString() ?: priv.appName?.toString() ?: "",
-                        badgeText = priv.shortCriticalText ?: "",
-                        compactText = priv.shortCriticalText ?: priv.title?.toString()?.take(12) ?: "",
-                        progress = progressFrac,
-                        isChronometer = chrono != null,
-                        chronometerBaseMs = chrono?.elapsedRealtimeMillis ?: 0L,
-                        isCountDown = chrono?.isCountDown ?: false,
-                        accent = if (isTimer) MagicBarAccent.Amber else MagicBarAccent.Cyan,
-                        updatedAtMs = SystemClock.elapsedRealtime(),
-                    )
-                )
+                liveIds = ids
+                for (live in shown) {
+                    live.intent?.let { pendingIntents[live.item.id] = it }
+                    MagicBarHub.upsertPersistent(live.item, live.asset)
+                }
             }
         }
 
@@ -1058,27 +1131,26 @@ constructor(
                         ?: entries.entries.firstOrNull { it.value.active }
                 if (activeEntry == null) {
                     mediaControllers.clear()
-                    pendingIntents.remove("sys_media")
-                    packageMap.remove("sys_media")
-                    MagicBarHub.removePersistent("sys_media")
+                    pendingIntents.remove(ID_MEDIA)
+                    packageMap.remove(ID_MEDIA)
+                    MagicBarHub.removePersistent(ID_MEDIA)
                     return@collect
                 }
                 val (key, data) = activeEntry
                 data.token?.let { tok ->
                     mediaControllers[key] = MediaController(context, tok)
                 }
-                data.clickIntent?.let { pendingIntents["sys_media"] = it }
-                packageMap["sys_media"] = data.packageName
+                data.clickIntent?.let { pendingIntents[ID_MEDIA] = it }
+                packageMap[ID_MEDIA] = data.packageName
                 val playing = data.isPlaying == true
-                val artBitmap = loadBitmapFromIcon(data.artwork)
+                val (art, tint) = mediaArt(data.artwork)
                 val (posMs, durMs) = mediaPosition(key)
                 MagicBarHub.upsertPersistent(
                     MagicBarItem(
-                        id = "sys_media",
+                        id = ID_MEDIA,
                         category = MagicBarCategory.Media,
                         title = data.song?.toString()?.takeIf { it.isNotBlank() } ?: data.app ?: "Media",
                         subtitle = data.artist?.toString().orEmpty(),
-                        compactText = data.song?.toString()?.take(12).orEmpty(),
                         packageName = data.packageName,
                         isPlaying = playing,
                         positionMs = posMs,
@@ -1086,17 +1158,26 @@ constructor(
                         progress = if (durMs > 0L) posMs.toFloat() / durMs else null,
                         mediaKey = key,
                         accent = MagicBarAccent.Cyan,
-                        primaryAction = MagicBarAction(MagicBarActionKind.MediaPrev, "Prev"),
+                        tintArgb = tint,
+                        appName = data.app.orEmpty(),
+                        primaryAction =
+                            MagicBarAction(
+                                MagicBarActionKind.MediaPrev,
+                                text(R.string.controls_media_button_prev),
+                            ),
                         secondaryAction =
                             MagicBarAction(
                                 MagicBarActionKind.MediaPlayPause,
-                                if (playing) "Pause" else "Play",
+                                text(
+                                    if (playing) R.string.controls_media_button_pause
+                                    else R.string.controls_media_button_play
+                                ),
                                 isPrimary = true,
                             ),
-                        tertiaryAction = MagicBarAction(MagicBarActionKind.MediaNext, "Next"),
+                        tertiaryAction = MagicBarAction(MagicBarActionKind.MediaNext, text(R.string.controls_media_button_next)),
                         updatedAtMs = SystemClock.elapsedRealtime(),
                     ),
-                    asset = MagicBarAsset(artwork = artBitmap, contentIntent = data.clickIntent),
+                    asset = MagicBarAsset(artwork = art, contentIntent = data.clickIntent),
                 )
             }
         }
@@ -1118,7 +1199,9 @@ constructor(
                 }
                 val nowWall = System.currentTimeMillis()
                 val nowElapsed = SystemClock.elapsedRealtime()
-                val extras = commonNotifCollection.getEntry(clock.key)?.sbn?.notification?.extras
+                val entry = commonNotifCollection.getEntry(clock.key)
+                val extras = entry?.sbn?.notification?.extras
+                var pausedMs = -1L
                 var targetWallMs = 0L
                 var countDown = false
                 var metricLabel = ""
@@ -1126,7 +1209,16 @@ constructor(
                 if (metrics != null) {
                     for (metric in metrics) {
                         val valueBundle = metric.getBundle("value") ?: continue
-                        val zeroTime = valueBundle.getLong("zeroTime", 0L)
+                        if (valueBundle.containsKey("pausedDuration")) {
+                            pausedMs = valueBundle.getLong("pausedDuration").coerceAtLeast(0L)
+                            countDown = valueBundle.getBoolean("countDown", true)
+                            metricLabel = metric.getString("label").orEmpty()
+                            break
+                        }
+                        val zeroElapsed = valueBundle.getLong("zeroElapsedRealtime", 0L)
+                        val zeroTime =
+                            if (zeroElapsed > 0L) zeroElapsed + nowWall - nowElapsed
+                            else valueBundle.getLong("zeroTime", 0L)
                         if (zeroTime > 0L) {
                             targetWallMs = zeroTime
                             countDown = valueBundle.getBoolean("countDown", true)
@@ -1135,7 +1227,7 @@ constructor(
                         }
                     }
                 }
-                if (targetWallMs <= 0L) {
+                if (targetWallMs <= 0L && pausedMs < 0L) {
                     if (clock.whenTime <= 0L) {
                         pendingIntents.remove("sys_clock")
                         packageMap.remove("sys_clock")
@@ -1149,26 +1241,38 @@ constructor(
                             clock.whenTime > nowWall,
                         ) ?: (clock.whenTime > nowWall)
                 }
-                val base = nowElapsed + (targetWallMs - nowWall)
+                val isPaused = pausedMs >= 0L
+                val base = if (isPaused) 0L else nowElapsed + (targetWallMs - nowWall)
+                val actions = entry?.let { notifications.actions("sys_clock", it) }.orEmpty()
                 clock.contentIntent?.let { pendingIntents["sys_clock"] = it }
                 packageMap["sys_clock"] = clock.packageName
                 MagicBarHub.upsertPersistent(
                     MagicBarItem(
                         id = "sys_clock",
                         category = MagicBarCategory.Timer,
-                        title = if (countDown) "Timer" else "Stopwatch",
-                        subtitle = metricLabel.ifEmpty { clock.appName },
+                        title =
+                            text(
+                                if (countDown) R.string.henshin_mb_timer
+                                else R.string.henshin_mb_stopwatch
+                            ),
+                        subtitle =
+                            if (isPaused) text(R.string.henshin_mb_paused)
+                            else metricLabel.ifEmpty { clock.appName },
+                        compactText = if (isPaused) MagicBarFormat.formatClock(pausedMs) else "",
+                        appName = clock.appName,
                         packageName = clock.packageName,
-                        isChronometer = true,
+                        isChronometer = !isPaused,
                         chronometerBaseMs = base,
                         isCountDown = countDown,
                         accent = MagicBarAccent.Amber,
                         primaryAction =
-                            MagicBarAction(
-                                MagicBarActionKind.OpenApp,
-                                if (isIndonesian()) "Buka Jam" else "Open Clock",
-                                isPrimary = true,
-                            ),
+                            actions.getOrNull(0)
+                                ?: MagicBarAction(
+                                    MagicBarActionKind.OpenApp,
+                                    text(R.string.henshin_mb_open_clock),
+                                ),
+                        secondaryAction = actions.getOrNull(1),
+                        tertiaryAction = actions.getOrNull(2),
                         updatedAtMs = SystemClock.elapsedRealtime(),
                     )
                 )
@@ -1176,22 +1280,16 @@ constructor(
         }
     }
 
-    private fun loadBitmapFromIcon(icon: Icon?): Bitmap? {
-        if (icon == null) return null
-        return try {
-            val d = icon.loadDrawable(context) ?: return null
-            if (d is BitmapDrawable && d.bitmap != null) {
-                d.bitmap
-            } else {
-                val bmp = Bitmap.createBitmap(96, 96, Bitmap.Config.ARGB_8888)
-                val c = android.graphics.Canvas(bmp)
-                d.setBounds(0, 0, c.width, c.height)
-                d.draw(c)
-                bmp
+    /** The cover of a song and the color that stands for it. Both are kept until it changes. */
+    private suspend fun mediaArt(icon: Icon?): Pair<Bitmap?, Int?> {
+        mediaArt?.let { (last, result) -> if (last === icon) return result }
+        val result =
+            withContext(bgDispatcher) {
+                val cover = icon?.let { notifications.bitmap(it, COVER_DP) }
+                cover to cover?.let { notifications.color(it) }
             }
-        } catch (_: Throwable) {
-            null
-        }
+        mediaArt = icon to result
+        return result
     }
 
     private fun currentBatteryLevel(): Int {
@@ -1248,9 +1346,14 @@ constructor(
                     val tc = mediaControllers[key]?.transportControls ?: return
                     if (item.isPlaying) tc.pause() else tc.play()
                 }
-            MagicBarActionKind.OpenApp,
-            MagicBarActionKind.EndCall -> openItem(item)
+            MagicBarActionKind.EndCall,
+            MagicBarActionKind.Notification -> notifications.perform(item.id, action.slot)
+            MagicBarActionKind.OpenApp -> openItem(item)
         }
+    }
+
+    override fun seekMedia(mediaKey: String, positionMs: Long) {
+        mediaControllers[mediaKey]?.transportControls?.seekTo(positionMs)
     }
 
     override fun openItem(item: MagicBarItem) {
@@ -1296,3 +1399,8 @@ private val CLOCK_PACKAGES =
         // Clock bundled with LineageOS / AOSP.
         "com.android.deskclock",
     )
+
+private const val ID_MEDIA = "sys_media"
+private const val COVER_DP = 60
+/** How many live notifications can be there at once, next to what the system shows itself. */
+private const val MAX_LIVE = 3

@@ -55,4 +55,60 @@
         <item quantity="one">%d notification</item>
         <item quantity="other">%d notifications</item>
     </plurals>
+
+    <!-- The Dynamic Island and the Now Bar. -->
+    <string name="henshin_mb_on">On</string>
+    <string name="henshin_mb_turn_off">Turn off</string>
+    <string name="henshin_mb_stop">Stop</string>
+    <string name="henshin_mb_open">Open</string>
+    <string name="henshin_mb_close">Close</string>
+    <string name="henshin_mb_position">Position in the song</string>
+    <string name="henshin_mb_silent">Silent</string>
+    <string name="henshin_mb_vibrate">Vibrate</string>
+    <string name="henshin_mb_ring">Ring</string>
+    <string name="henshin_mb_sound_mode">Sound mode</string>
+    <string name="henshin_mb_charging">Charging</string>
+    <string name="henshin_mb_charging_fast">Charging fast</string>
+    <string name="henshin_mb_battery_full">Fully charged</string>
+    <string name="henshin_mb_power_connected">Power connected</string>
+    <string name="henshin_mb_battery_temp">Battery temperature</string>
+    <string name="henshin_mb_temp_normal">Normal</string>
+    <string name="henshin_mb_temp_warm">Warm</string>
+    <string name="henshin_mb_temp_hot">Hot</string>
+    <string name="henshin_mb_battery_saver">Battery Saver</string>
+    <string name="henshin_mb_battery_saver_text">Background activity is limited</string>
+    <string name="henshin_mb_flashlight">Flashlight</string>
+    <string name="henshin_mb_hotspot">Hotspot</string>
+    <string name="henshin_mb_data_saver">Data Saver</string>
+    <string name="henshin_mb_data_saver_text">Background data is limited</string>
+    <string name="henshin_mb_dnd">Do Not Disturb</string>
+    <string name="henshin_mb_dnd_text">Notifications are silenced</string>
+    <string name="henshin_mb_vpn">VPN</string>
+    <string name="henshin_mb_connected">Connected</string>
+    <string name="henshin_mb_connecting">Connecting…</string>
+    <string name="henshin_mb_bluetooth">Connected over Bluetooth</string>
+    <string name="henshin_mb_alarm">Alarm at %1$s</string>
+    <string name="henshin_mb_alarm_in">In %1$d min</string>
+    <string name="henshin_mb_open_clock">Open Clock</string>
+    <string name="henshin_mb_timer">Timer</string>
+    <string name="henshin_mb_stopwatch">Stopwatch</string>
+    <string name="henshin_mb_paused">Paused</string>
+    <string name="henshin_mb_call">Ongoing call</string>
+    <string name="henshin_mb_end_call">End</string>
+    <string name="henshin_mb_recording">Screen recording</string>
+    <string name="henshin_mb_recording_screen">Entire screen</string>
+    <string name="henshin_mb_recording_app">One app</string>
+    <string name="henshin_mb_recording_soon">Starts soon</string>
+    <string name="henshin_mb_casting">Casting the screen</string>
+    <string name="henshin_mb_sharing">Sharing the screen</string>
+    <string name="henshin_mb_rotation_locked">Rotation locked</string>
+    <string name="henshin_mb_rotation_auto">Auto-rotate</string>
+    <string name="henshin_mb_camera">Camera in use</string>
+    <string name="henshin_mb_microphone">Microphone in use</string>
+    <string name="henshin_mb_location">Location in use</string>
+    <string name="henshin_mb_used_by">By %1$s</string>
+    <plurals name="henshin_mb_devices">
+        <item quantity="one">%1$d device</item>
+        <item quantity="other">%1$d devices</item>
+    </plurals>
 </resources>

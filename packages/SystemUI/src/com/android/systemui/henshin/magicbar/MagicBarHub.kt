@@ -17,6 +17,8 @@ import kotlinx.coroutines.flow.asStateFlow
 data class MagicBarAsset(
     val artwork: Bitmap? = null,
     val contentIntent: PendingIntent? = null,
+    /** The icon of the app that a live notification comes from. */
+    val appIcon: Bitmap? = null,
 )
 
 /** Action handler installed by [MagicBarStartable] so Compose cards trigger real controls. */
@@ -37,7 +39,14 @@ object MagicBarHub {
     private val assetMap = ConcurrentHashMap<String, MagicBarAsset>()
 
     private var currentSettings = MagicBarSettings.Default
-    private var activeIndex = 0
+    /** The item that was chosen, or null for the one that matters most. */
+    private var selectedId: String? = null
+    private var selectedBefore: String? = null
+    /** The item that the open card shows. The card closes with it. */
+    private var expandedId: String? = null
+    private var arrivedId: String? = null
+    private var arrivedAtMs = 0L
+    private var hidesDetails = false
     private var expanded = false
     private var landscape = false
     private var fullscreen = false
@@ -74,7 +83,7 @@ object MagicBarHub {
             currentSettings = settings
             if (!settings.mode.isEnabled) {
                 expanded = false
-                activeIndex = 0
+                selectedId = null
             }
             publishLocked(nowMs = SystemClock.elapsedRealtime())
         }
@@ -96,6 +105,21 @@ object MagicBarHub {
         synchronized(lock) {
             if (shadeExpanded == value) return
             shadeExpanded = value
+            // The panel has a card of its own.
+            if (value) expanded = false
+            publishLocked(nowMs = SystemClock.elapsedRealtime())
+        }
+    }
+
+    /** Keeps the content of private notifications off the lock screen. */
+    fun updateLockscreen(isShowing: Boolean, hidesDetails: Boolean) {
+        synchronized(lock) {
+            if (isShowing) {
+                expanded = false
+                // The next look at the phone starts with what matters most.
+                selectedId = null
+            }
+            this.hidesDetails = isShowing && hidesDetails
             publishLocked(nowMs = SystemClock.elapsedRealtime())
         }
     }
@@ -119,10 +143,12 @@ object MagicBarHub {
                     foregroundPackage,
                 )
             if (prevPkg.isNotEmpty()) {
-                val absorbedIdx = resolved.indexOfFirst { it.packageName == prevPkg }
-                if (absorbedIdx >= 0) {
-                    activeIndex = absorbedIdx
+                val absorbed = resolved.firstOrNull { it.packageName == prevPkg }
+                if (absorbed != null && !expanded) {
+                    selectedId = absorbed.id
                     absorbPulseToken = now
+                    arrivedId = absorbed.id
+                    arrivedAtMs = now
                 }
             }
             publishLocked(nowMs = now)
@@ -131,8 +157,18 @@ object MagicBarHub {
 
     fun upsertPersistent(item: MagicBarItem, asset: MagicBarAsset? = null) {
         synchronized(lock) {
-            if (persistentItems[item.id] == item && asset == null) return
+            val previous = persistentItems[item.id]
+            if (previous == item && asset == null) return
             persistentItems[item.id] = item
+            if (previous == null) {
+                arrivedId = item.id
+                arrivedAtMs = SystemClock.elapsedRealtime()
+                // Something that matters more than the chosen item takes its place.
+                val selected = selectedId?.let { persistentItems[it] }
+                if (selected != null && item.category.priority < selected.category.priority) {
+                    selectedId = null
+                }
+            }
             if (asset != null) {
                 assetMap[item.id] = asset
                 assetsDirty = true
@@ -145,6 +181,7 @@ object MagicBarHub {
         synchronized(lock) {
             val removed = persistentItems.remove(id)
             if (removed != null) {
+                if (selectedId == id && !transientItems.containsKey(id)) selectedId = null
                 if (!transientItems.containsKey(id) && assetMap.remove(id) != null) {
                     assetsDirty = true
                 }
@@ -167,7 +204,13 @@ object MagicBarHub {
                 assetMap[item.id] = asset
                 assetsDirty = true
             }
-            activeIndex = 0
+            // An open card stays with what it shows.
+            if (!expanded) {
+                if (selectedId != item.id) selectedBefore = selectedId
+                selectedId = item.id
+                arrivedId = item.id
+                arrivedAtMs = now
+            }
             publishLocked(nowMs = now)
         }
     }
@@ -190,12 +233,17 @@ object MagicBarHub {
 
     fun pruneExpired(nowMs: Long = SystemClock.elapsedRealtime()): Long? {
         synchronized(lock) {
+            keepExpandedTransientLocked(nowMs)
             val expiredKeys = transientItems.values.filter { it.isExpired(nowMs) }.map { it.id }
             if (expiredKeys.isNotEmpty()) {
                 for (k in expiredKeys) {
                     transientItems.remove(k)
                     if (!persistentItems.containsKey(k) && assetMap.remove(k) != null) {
                         assetsDirty = true
+                    }
+                    if (selectedId == k) {
+                        selectedId = selectedBefore
+                        selectedBefore = null
                     }
                 }
                 publishLocked(nowMs = nowMs)
@@ -222,20 +270,47 @@ object MagicBarHub {
 
     fun cycleNext(delta: Int = 1) {
         synchronized(lock) {
-            val size = _uiState.value.visibleItems.size
-            if (size <= 1) return
-            activeIndex = ((activeIndex + delta) % size + size) % size
+            val state = _uiState.value
+            val items = state.visibleItems
+            if (items.size <= 1) return
+            selectLocked(items[Math.floorMod(state.activeIndex + delta, items.size)].id)
             publishLocked(nowMs = SystemClock.elapsedRealtime())
         }
     }
 
     fun selectIndex(index: Int) {
         synchronized(lock) {
-            val size = _uiState.value.visibleItems.size
-            if (size == 0) return
-            activeIndex = index.coerceIn(0, size - 1)
+            val items = _uiState.value.visibleItems
+            if (items.isEmpty()) return
+            selectLocked(items[index.coerceIn(0, items.lastIndex)].id)
             publishLocked(nowMs = SystemClock.elapsedRealtime())
         }
+    }
+
+    private fun selectLocked(id: String) {
+        selectedId = id
+        if (expanded) expandedId = id
+    }
+
+    /** What is open in a card does not go away while it is read. */
+    private fun keepExpandedTransientLocked(nowMs: Long) {
+        val id = expandedId?.takeIf { expanded } ?: return
+        val item = transientItems[id] ?: return
+        if (item.expiresAtMs < nowMs + OPEN_TRANSIENT_MS) {
+            transientItems[id] = item.copy(expiresAtMs = nowMs + OPEN_TRANSIENT_MS)
+        }
+    }
+
+    fun seekMedia(item: MagicBarItem, positionMs: Long) {
+        val key = item.mediaKey ?: return
+        actionHandler?.seekMedia(key, positionMs)
+        upsertPersistent(
+            item.copy(
+                positionMs = positionMs,
+                progress =
+                    if (item.durationMs > 0L) positionMs.toFloat() / item.durationMs else null,
+            )
+        )
     }
 
     fun performAction(item: MagicBarItem, action: MagicBarAction) {
@@ -263,19 +338,30 @@ object MagicBarHub {
     }
 
     private fun publishLocked(nowMs: Long) {
+        keepExpandedTransientLocked(nowMs)
         val resolved =
             MagicBarQueue.resolve(
-                persistentItems.values,
-                transientItems.values,
-                currentSettings,
-                nowMs,
-                foregroundPackage,
-            )
-        if (resolved.isEmpty()) {
-            activeIndex = 0
-            expanded = false
-        } else if (activeIndex >= resolved.size) {
-            activeIndex = 0
+                    persistentItems.values,
+                    transientItems.values,
+                    currentSettings,
+                    nowMs,
+                    foregroundPackage,
+                )
+                .map { if (hidesDetails) it.redacted() else it }
+        var activeIndex = resolved.indexOfFirst { it.id == selectedId }.coerceAtLeast(0)
+        if (!expanded) {
+            expandedId = null
+        } else if (expandedId == null) {
+            expandedId = resolved.getOrNull(activeIndex)?.id
+        }
+        if (expanded) {
+            val shown = resolved.indexOfFirst { it.id == expandedId }
+            if (shown < 0) {
+                expanded = false
+                expandedId = null
+            } else {
+                activeIndex = shown
+            }
         }
         // Only emit a fresh asset map when artwork/intents actually changed, preventing
         // unnecessary Image recomposition & flicker on 1s media position ticks.
@@ -294,6 +380,10 @@ object MagicBarHub {
                 foregroundPackage = foregroundPackage,
                 absorbPulseToken = absorbPulseToken,
                 isShadeExpanded = shadeExpanded,
+                arrivedId = arrivedId,
+                arrivedAtMs = arrivedAtMs,
             )
     }
+
+    private const val OPEN_TRANSIENT_MS = 1500L
 }

@@ -6,43 +6,40 @@
 package com.android.systemui.henshin.magicbar
 
 import android.os.SystemClock
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
+import androidx.compose.runtime.withFrameMillis
+import androidx.compose.ui.FrameRateCategory
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.preferredFrameRate
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.android.systemui.res.R
-import java.util.Locale
 import kotlin.math.PI
-import kotlin.math.abs
+import kotlin.math.cos
 import kotlin.math.sin
 import kotlinx.coroutines.delay
 
@@ -69,6 +66,10 @@ internal object MagicPalette {
     val DarkMuted = Color(0xFF6E6E73)
     val LightMuted = Color(0xFFAEAEB2)
 
+    /** The color of [item]: the one of its artwork or app, or else the one of its kind. */
+    fun colorFor(item: MagicBarItem, onDark: Boolean = true): Color =
+        item.tintArgb?.let { Color(MagicBarColors.readable(it, onDark)) } ?: colorFor(item.accent)
+
     fun colorFor(accent: MagicBarAccent): Color =
         when (accent) {
             MagicBarAccent.Emerald -> Emerald
@@ -80,130 +81,125 @@ internal object MagicPalette {
         }
 }
 
-/** Ticks every 500ms while a chronometer item is visible. */
+/** The time that [item] counts, or its text if it does not count. */
 @Composable
 internal fun rememberChronometerText(item: MagicBarItem): String {
-    var now by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
-    LaunchedEffect(item.isChronometer, item.chronometerBaseMs, item.isCountDown) {
-        if (!item.isChronometer) return@LaunchedEffect
+    if (!item.isChronometer || item.chronometerBaseMs <= 0L) return item.compactText
+    val sign = if (item.isCountDown) -1 else 1
+    fun elapsed() = (SystemClock.elapsedRealtime() - item.chronometerBaseMs) * sign
+    var shown by
+        remember(item.chronometerBaseMs, item.isCountDown) { mutableLongStateOf(elapsed()) }
+    LaunchedEffect(item.chronometerBaseMs, item.isCountDown) {
         while (true) {
-            now = SystemClock.elapsedRealtime()
-            delay(500L)
+            shown = elapsed()
+            // Each change comes with the second itself, and nothing is drawn between two of them.
+            val into = Math.floorMod(shown, 1000L)
+            delay(if (item.isCountDown) into + 1 else 1000L - into)
         }
     }
-    if (!item.isChronometer || item.chronometerBaseMs <= 0L) return item.compactText
-    val diffMs = if (item.isCountDown) item.chronometerBaseMs - now else now - item.chronometerBaseMs
-    val totalSec = (diffMs.coerceAtLeast(0L) / 1000L)
-    val hrs = totalSec / 3600L
-    val mins = (totalSec % 3600L) / 60L
-    val secs = totalSec % 60L
-    return if (hrs > 0) "%d:%02d:%02d".format(hrs, mins, secs) else "%02d:%02d".format(mins, secs)
+    return MagicBarFormat.formatClock(shown)
 }
 
-/** Clean 4-bar rounded equalizer waveform with calm single-tone tint. */
+/**
+ * A clock for animations that never end, in milliseconds. It only ticks [fps] times a second and
+ * waits for a frame, so that a small detail does not hold the panel at its highest refresh rate or
+ * run while the screen is off. Read it while drawing, or everything around it is composed again.
+ */
+@Composable
+internal fun rememberSlowClock(active: Boolean, fps: Int): State<Long> {
+    val clock = remember { mutableLongStateOf(0L) }
+    LaunchedEffect(active, fps) {
+        if (!active) return@LaunchedEffect
+        val start = withFrameMillis { it } - clock.longValue
+        while (true) {
+            delay(1000L / fps - FRAME_MILLIS)
+            withFrameMillis { clock.longValue = it - start }
+        }
+    }
+    return clock
+}
+
+/** About what the wait for a frame adds. */
+private const val FRAME_MILLIS = 10L
+
+/** The bars of an equalizer. They sink to dots while nothing plays. */
 @Composable
 internal fun MagicWaveform(
     active: Boolean,
-    accent: MagicBarAccent,
+    color: Color,
     modifier: Modifier = Modifier,
     barCount: Int = 4,
     barWidth: Dp = 2.dp,
     maxHeight: Dp = 13.dp,
 ) {
-    val transition = rememberInfiniteTransition(label = "magicWave")
-    val phase by
-        transition.animateFloat(
-            initialValue = 0f,
-            targetValue = (2f * PI).toFloat(),
-            animationSpec =
-                infiniteRepeatable(
-                    animation = tween(durationMillis = 1150, easing = LinearEasing),
-                    repeatMode = RepeatMode.Restart,
-                ),
-            label = "wavePhase",
-        )
-    val color = MagicPalette.colorFor(accent)
-    val gapDp = 2.dp
-    Canvas(modifier = modifier.height(maxHeight).width(barWidth * barCount + gapDp * (barCount - 1))) {
-        val bw = barWidth.toPx()
-        val gap = if (barCount > 1) (size.width - bw * barCount) / (barCount - 1) else 0f
+    val clock = rememberSlowClock(active, fps = 24)
+    val level by
+        animateFloatAsState(if (active) 1f else 0f, tween(320), label = "waveLevel")
+    val gap = barWidth * .9f
+    Canvas(
+        modifier
+            .preferredFrameRate(FrameRateCategory.Normal)
+            .height(maxHeight)
+            .width(barWidth * barCount + gap * (barCount - 1))
+    ) {
+        val bar = barWidth.toPx()
+        val step = bar + gap.toPx()
+        val seconds = clock.value / 1000f
         for (i in 0 until barCount) {
-            val frac =
-                if (active) {
-                    val s = abs(sin(phase + i * 1.1f))
-                    (0.26f + 0.74f * s).coerceIn(0.24f, 1f)
-                } else {
-                    0.26f + 0.12f * (i % 2)
-                }
-            val bh = size.height * frac
-            val x = i * (bw + gap)
-            val y = (size.height - bh) / 2f
+            // Two waves of different lengths, so that the bars do not seem to repeat.
+            val wave =
+                .5f +
+                    .30f * sin(seconds * (5.1f + i * .9f) + i * 1.7f) +
+                    .20f * sin(seconds * (8.3f - i * .7f) + i * 2.9f)
+            val rest = bar / size.height
+            val height = size.height * (rest + (wave.coerceIn(.18f, 1f) - rest) * level)
             drawRoundRect(
                 color = color,
-                topLeft = Offset(x, y),
-                size = Size(bw, bh),
-                cornerRadius = CornerRadius(bw / 2f),
+                topLeft = Offset(i * step, (size.height - height) / 2f),
+                size = Size(bar, height),
+                cornerRadius = CornerRadius(bar / 2f),
             )
         }
     }
 }
 
-/** Clean restrained pulsing indicator dot for Screen Recording or Privacy. */
+/** A dot that breathes, for what is being recorded. */
 @Composable
 internal fun PulsingDot(color: Color, size: Dp = 7.dp) {
-    val transition = rememberInfiniteTransition(label = "magicPulse")
-    val alpha by
-        transition.animateFloat(
-            initialValue = 1f,
-            targetValue = 0.42f,
-            animationSpec =
-                infiniteRepeatable(
-                    animation = tween(900, easing = FastOutSlowInEasing),
-                    repeatMode = RepeatMode.Reverse,
-                ),
-            label = "dotAlpha",
-        )
-    Canvas(modifier = Modifier.size(size)) {
-        drawCircle(color = color.copy(alpha = alpha), radius = this.size.minDimension / 2f)
+    val clock = rememberSlowClock(active = true, fps = 20)
+    Canvas(Modifier.preferredFrameRate(FrameRateCategory.Normal).size(size)) {
+        val wave = .5f + .5f * cos(clock.value / 1800f * 2f * PI.toFloat())
+        drawCircle(color.copy(alpha = .42f + .58f * wave), radius = this.size.minDimension / 2f)
     }
 }
 
-/** Crisp circular mini ring for Charging or Timer progress. */
+/** The icon of the app or artwork of [item], or a glyph for its kind, [size] wide. */
 @Composable
-internal fun MiniProgressRing(
-    progress: Float,
-    color: Color,
-    trackColor: Color = color.copy(alpha = 0.22f),
-    strokeWidth: Dp = 2.dp,
-    size: Dp = 18.dp,
-    content: @Composable (() -> Unit)? = null,
+internal fun MagicItemIcon(
+    item: MagicBarItem,
+    asset: MagicBarAsset?,
+    size: Dp,
+    glyphColor: Color,
+    cornerPercent: Int = 28,
+    glyphSize: Dp = size,
 ) {
-    Box(modifier = Modifier.size(size), contentAlignment = Alignment.Center) {
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            val sw = strokeWidth.toPx()
-            val inset = sw / 2f
-            val arcSize = Size(this.size.width - sw, this.size.height - sw)
-            drawArc(
-                color = trackColor,
-                startAngle = 0f,
-                sweepAngle = 360f,
-                useCenter = false,
-                topLeft = Offset(inset, inset),
-                size = arcSize,
-                style = Stroke(width = sw, cap = StrokeCap.Round),
-            )
-            drawArc(
-                color = color,
-                startAngle = -90f,
-                sweepAngle = 360f * progress.coerceIn(0f, 1f),
-                useCenter = false,
-                topLeft = Offset(inset, inset),
-                size = arcSize,
-                style = Stroke(width = sw, cap = StrokeCap.Round),
-            )
+    val picture =
+        when {
+            item.isRedacted -> asset?.appIcon
+            else -> asset?.artwork ?: asset?.appIcon
         }
-        content?.invoke()
+    if (picture == null) {
+        MagicCategoryIcon(item.category, glyphColor, glyphSize, privacyFlags = item.privacyFlags)
+        return
     }
+    val image = remember(picture) { picture.asImageBitmap() }
+    Image(
+        bitmap = image,
+        contentDescription = null,
+        contentScale = ContentScale.Crop,
+        filterQuality = FilterQuality.Medium,
+        modifier = Modifier.size(size).clip(RoundedCornerShape(cornerPercent)),
+    )
 }
 
 /** Maps every Magic Bar category to a crisp native static SystemUI/Material vector drawable. */
@@ -260,29 +256,4 @@ internal fun MagicCategoryIcon(
         contentScale = ContentScale.Fit,
         modifier = Modifier.size(size),
     )
-}
-
-internal fun MagicBarItem.categoryLabel(): String {
-    val indo = Locale.getDefault().language == "in"
-    return when (category) {
-        MagicBarCategory.Call -> if (indo) "Panggilan" else "Call"
-        MagicBarCategory.Charging -> if (indo) "Pengisian Daya" else "Charging"
-        MagicBarCategory.ScreenRecord -> if (indo) "Rekam Layar" else "Recording"
-        MagicBarCategory.Cast -> if (indo) "Casting" else "Casting"
-        MagicBarCategory.LiveUpdate -> if (indo) "Pembaruan" else "Live Update"
-        MagicBarCategory.Timer -> "Timer"
-        MagicBarCategory.Media -> if (indo) "Sedang Diputar" else "Now Playing"
-        MagicBarCategory.Bluetooth -> "Bluetooth"
-        MagicBarCategory.Ringer -> if (indo) "Mode Suara" else "Sound Mode"
-        MagicBarCategory.Hotspot -> "Hotspot"
-        MagicBarCategory.Flashlight -> if (indo) "Senter" else "Flashlight"
-        MagicBarCategory.Dnd -> if (indo) "Jangan Ganggu" else "Do Not Disturb"
-        MagicBarCategory.BatterySaver -> if (indo) "Hemat Baterai" else "Battery Saver"
-        MagicBarCategory.Vpn -> "VPN"
-        MagicBarCategory.DataSaver -> if (indo) "Hemat Data" else "Data Saver"
-        MagicBarCategory.Alarm -> "Alarm"
-        MagicBarCategory.Privacy -> if (indo) "Privasi" else "Privacy"
-        MagicBarCategory.Rotation -> if (indo) "Rotasi" else "Rotation"
-        MagicBarCategory.BatteryTemp -> if (indo) "Suhu Baterai" else "Battery Temp"
-    }
 }

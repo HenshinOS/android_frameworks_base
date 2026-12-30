@@ -244,4 +244,90 @@ class MagicBarModelTest {
         assertEquals(43.4, MagicBarFormat.computeWatts(-10_000_000, 4_340), 0.001)
         assertEquals(0.0, MagicBarFormat.computeWatts(Int.MIN_VALUE, 4_340), 0.0)
     }
+
+    @Test
+    fun privateItemOnlyNamesItsAppOnTheLockScreen() {
+        val action = MagicBarAction(MagicBarActionKind.Notification, "Call the driver")
+        val item =
+            MagicBarItem(
+                "live_1",
+                MagicBarCategory.LiveUpdate,
+                "Your food is on its way",
+                subtitle = "Jl. Merdeka 1",
+                badgeText = "12 min",
+                appName = "Food",
+                primaryAction = action,
+                isSensitive = true,
+            )
+        val shown = item.redacted()
+        assertEquals("Food", shown.title)
+        assertEquals("", shown.subtitle + shown.badgeText + shown.compactText)
+        assertTrue(shown.actions.isEmpty())
+        assertTrue(shown.isRedacted)
+
+        val public = item.copy(isSensitive = false)
+        assertEquals(public, public.redacted())
+    }
+
+    @Test
+    fun trackKeepsThePartsAndTheirShares() {
+        val track = MagicBarTrack.of(listOf(25 to 1, 75 to null), listOf(50 to 2))!!
+        assertEquals(listOf(.25f, .75f), track.segments.map { it.share })
+        assertEquals(.5f, track.points.single().position)
+        assertNull(MagicBarTrack.of(listOf(100 to null), emptyList()))
+        assertNull(MagicBarTrack.of(listOf(0 to null, 0 to null), emptyList()))
+    }
+
+    @Test
+    fun islandNeverReachesTheCamera() {
+        val cutout = 26f
+        for (leading in listOf(16f, 40f, 90f)) {
+            for (trailing in listOf(8f, 84f)) {
+                val width = IslandCutoutGeometry.compactWidth(leading, trailing, cutout, 19f, 368f)
+                val side = (width - cutout) / 2 - IslandCutoutGeometry.EDGE
+                assertTrue(side >= maxOf(leading, trailing))
+            }
+        }
+        assertEquals(200f, IslandCutoutGeometry.compactWidth(90f, 84f, cutout, 75f, 200f))
+    }
+
+    @Test
+    fun colorOfAPictureIsItsStrongestOne() {
+        val gray = 0xFF808080.toInt()
+        val red = 0xFFE02020.toInt()
+        val blue = 0xFF2030E0.toInt()
+        assertNull(MagicBarColors.pick(IntArray(100) { gray }))
+        assertEquals(red, MagicBarColors.pick(IntArray(100) { if (it < 30) red else gray }))
+        val mixed = IntArray(100) { if (it < 20) red else if (it < 60) blue else gray }
+        assertEquals(blue, MagicBarColors.pick(mixed))
+
+        val navy = 0xFF101060.toInt()
+        val onDark = MagicBarColors.readable(navy, onDark = true)
+        assertTrue((onDark and 0xFF) > (navy and 0xFF))
+        val yellow = 0xFFFFE040.toInt()
+        val onLight = MagicBarColors.readable(yellow, onDark = false)
+        assertTrue((onLight shr 16 and 0xFF) < 0xFF)
+    }
+
+    @Test
+    fun notificationHasNoSecondIconInTheStatusBar() {
+        val items =
+            listOf("a", "b", "c").map {
+                MagicBarItem("live_$it", MagicBarCategory.LiveUpdate, it, notificationKey = it)
+            }
+        val state = MagicBarUiState(items = items)
+        assertEquals(setOf("a", "b"), state.notificationsInStatusBar)
+        val nowBar = state.copy(settings = MagicBarSettings(mode = MagicBarMode.NowBar))
+        assertEquals(setOf("a"), nowBar.notificationsInStatusBar)
+        val nothing = MagicBarItem("media", MagicBarCategory.Media, "Song")
+        assertTrue(state.copy(items = listOf(nothing)).notificationsInStatusBar.isEmpty())
+    }
+
+    @Test
+    fun hidesInLandscapeOnlyWithoutStatusBar() {
+        val media = MagicBarItem("media", MagicBarCategory.Media, "Song")
+        val state = MagicBarUiState(items = listOf(media), isLandscape = true)
+        assertTrue(state.showDynamicIsland)
+        assertFalse(state.copy(isFullscreen = true).showDynamicIsland)
+    }
 }

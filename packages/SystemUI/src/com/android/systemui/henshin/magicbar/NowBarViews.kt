@@ -6,22 +6,22 @@
 package com.android.systemui.henshin.magicbar
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -34,536 +34,375 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.android.systemui.res.R
 import kotlin.math.abs
+import kotlin.math.roundToInt
+import kotlinx.coroutines.launch
 
-/**
- * Surface 1 of One UI 7-style Live Notifications / Now Bar:
- * calm tonal pill right next to the clock with native vector icon & crisp tabular text.
- */
+/** The pill of a live notification next to the clock. A tap opens its card below. */
 @Composable
-fun NowBarStatusBarChip(
-    isDark: Boolean,
-    modifier: Modifier = Modifier,
-) {
+fun NowBarStatusBarChip(isDark: Boolean, modifier: Modifier = Modifier) {
     val state by MagicBarHub.uiState.collectAsState()
     val assets by MagicBarHub.assets.collectAsState()
     if (!state.showNowBarStatusChip) return
     val item = state.primaryItem ?: return
-    val accent = MagicPalette.colorFor(item.accent)
-    val timer = rememberChronometerText(item)
-    val pillBg = if (isDark) Color.White.copy(alpha = 0.14f) else Color.Black.copy(alpha = 0.06f)
-    val hairline = if (isDark) MagicPalette.HairlineDark else MagicPalette.HairlineLight
-    val textColor = if (isDark) Color.White else MagicPalette.DarkInk
-    val maxChipText =
-        when (item.category) {
-            MagicBarCategory.Charging -> 124.dp
-            MagicBarCategory.Hotspot -> 104.dp
-            else -> 76.dp
-        }
+    val ink = remember(isDark) { MagicInk(isDark) }
 
-    val absorbProgress = remember { Animatable(1f) }
+    val arrival = remember { Animatable(1f) }
     LaunchedEffect(state.absorbPulseToken, item.id) {
-        absorbProgress.snapTo(0f)
-        absorbProgress.animateTo(
-            1f,
-            spring(dampingRatio = 0.68f, stiffness = Spring.StiffnessMediumLow),
-        )
+        arrival.snapTo(0f)
+        arrival.animateTo(1f, spring(dampingRatio = .7f, stiffness = 360f))
     }
 
-    Row(
+    Box(
         modifier =
             modifier
                 .wrapContentHeight(Alignment.CenterVertically)
                 .height(22.dp)
                 .graphicsLayer {
-                    val p = absorbProgress.value
-                    translationY = (1f - p) * 16.dp.toPx()
-                    scaleX = 0.76f + 0.24f * p
-                    scaleY = 0.76f + 0.24f * p
+                    val p = arrival.value
+                    translationY = (1f - p) * 12.dp.toPx()
+                    scaleX = .76f + .24f * p
+                    scaleY = scaleX
                     alpha = p.coerceIn(0f, 1f)
                 }
-                .animateContentSize(
-                    animationSpec = spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMediumLow)
-                )
+                .magicButton(item.title) { MagicBarHub.toggleExpanded() }
+                .animateContentSize(spring(dampingRatio = .85f, stiffness = 420f))
                 .clip(CircleShape)
-                .background(pillBg)
-                .border(0.5.dp, hairline, CircleShape)
-                .clickable { MagicBarHub.toggleExpanded() }
-                .padding(horizontal = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                .background(ink.strong.copy(alpha = if (isDark) .15f else .08f))
+                .padding(start = 4.dp, end = 8.dp),
     ) {
-        val art = assets[item.id]?.artwork
-        if (art != null && item.category == MagicBarCategory.Media) {
-            val imageBitmap = remember(art) { art.asImageBitmap() }
-            Image(
-                bitmap = imageBitmap,
-                contentDescription = item.title,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.size(14.dp).clip(CircleShape),
-            )
-        } else if (item.category == MagicBarCategory.Charging && item.level != null) {
-            AnimatedRing(
-                progress = item.level / 100f,
-                color = MagicPalette.Emerald,
-                size = 14.dp,
-                strokeWidth = 1.8.dp,
-            ) {
-                MagicCategoryIcon(MagicBarCategory.Charging, MagicPalette.Emerald, size = 7.5.dp)
-            }
-        } else if (item.category == MagicBarCategory.ScreenRecord) {
-            PulsingDot(MagicPalette.Red, size = 7.dp)
-        } else {
-            MagicCategoryIcon(item.category, accent, size = 13.dp, privacyFlags = item.privacyFlags)
-        }
-
-        val label =
-            when {
-                item.category == MagicBarCategory.Charging && item.decimalPercentText.isNotEmpty() ->
-                    if (item.wattageText.isNotEmpty()) "${item.decimalPercentText} · ${item.wattageText}"
-                    else item.decimalPercentText
-                item.category == MagicBarCategory.Charging && item.level != null ->
-                    "${rememberCountUp(item.level, durationMs = 750)}%"
-                item.category == MagicBarCategory.BatteryTemp && item.tempText.isNotEmpty() ->
-                    item.tempText
-                item.isChronometer -> timer
-                item.badgeText.isNotEmpty() -> item.badgeText
-                item.compactText.isNotEmpty() -> item.compactText
-                else -> item.title
-            }
-        BasicText(
-            text = label,
-            style =
-                TextStyle(
-                    color = textColor,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    fontFeatureSettings = "tnum",
-                ),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f, fill = false).widthIn(max = maxChipText),
-        )
-        if (item.category == MagicBarCategory.Media && item.isPlaying) {
-            MagicWaveform(
-                active = true,
-                accent = item.accent,
-                barCount = 3,
-                barWidth = 1.8.dp,
-                maxHeight = 10.dp,
-            )
+        AnimatedContent(
+            item,
+            contentKey = { it.id },
+            contentAlignment = Alignment.CenterStart,
+            transitionSpec = {
+                (fadeIn(tween(180, delayMillis = 60)) + scaleIn(initialScale = .85f))
+                    .togetherWith(fadeOut(tween(100)))
+                    .using(SizeTransform(clip = false))
+            },
+            label = "nowBarChip",
+        ) {
+            ChipContent(it, assets[it.id], ink)
         }
     }
 }
 
-/**
- * Surface 2 of One UI 7-style Live Notifications / Now Bar:
- * neutral stacked glass card deck perched above notifications with smooth bidirectional morph.
- */
 @Composable
-fun NowBarShadeDeck(
+private fun ChipContent(item: MagicBarItem, asset: MagicBarAsset?, ink: MagicInk) {
+    val accent = ink.accent(item)
+    Row(
+        Modifier.height(22.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
+    ) {
+        Box(Modifier.size(16.dp), contentAlignment = Alignment.Center) {
+            when {
+                item.category == MagicBarCategory.ScreenRecord -> PulsingDot(accent, 7.dp)
+                item.category == MagicBarCategory.Charging && item.level != null ->
+                    AnimatedRing(item.level / 100f, accent, 15.dp, 1.8.dp) {
+                        MagicCategoryIcon(item.category, accent, 8.dp)
+                    }
+                else ->
+                    MagicItemIcon(item, asset, 16.dp, accent, cornerPercent = 32, glyphSize = 13.dp)
+            }
+        }
+        val text =
+            when {
+                item.category == MagicBarCategory.Charging && item.decimalPercentText.isNotEmpty() ->
+                    listOf(item.decimalPercentText, item.wattageText)
+                        .filter { it.isNotEmpty() }
+                        .joinToString(" · ")
+                item.category == MagicBarCategory.BatteryTemp -> item.tempText
+                item.isChronometer -> rememberChronometerText(item)
+                item.category == MagicBarCategory.Media -> item.title
+                else -> item.badgeText.ifEmpty { item.compactText.ifEmpty { item.title } }
+            }
+        val limit = if (item.category == MagicBarCategory.Charging) 124.dp else 84.dp
+        MagicText(text, ink.strong, 11.5.sp, Modifier.weight(1f, false).widthIn(max = limit))
+        if (item.category == MagicBarCategory.Media && item.isPlaying) {
+            MagicWaveform(true, accent, barCount = 3, barWidth = 1.8.dp, maxHeight = 10.dp)
+        }
+    }
+}
+
+/** The live notifications above the others in the panel, as a stack that opens in its place. */
+@Composable
+fun NowBarShadeDeck(isDark: Boolean, modifier: Modifier = Modifier) {
+    val state by MagicBarHub.uiState.collectAsState()
+    var isOpen by remember { mutableStateOf(false) }
+    LaunchedEffect(state.items.isEmpty()) { if (state.items.isEmpty()) isOpen = false }
+    if (!state.showNowBarShade) return
+    NowBarStack(
+        state,
+        isDark,
+        isOpen,
+        onOpenChange = { isOpen = it },
+        modifier = modifier.padding(bottom = 8.dp),
+    )
+}
+
+/** The part of the lock screen that the Now Bar takes from the notifications above it. */
+object NowBarLockscreenSpace {
+    /** Where it begins, or a place below the screen while nothing is shown. */
+    var topPx by mutableIntStateOf(Int.MAX_VALUE)
+        internal set
+}
+
+/** Tells the layout of the lock screen where the Now Bar is. */
+fun Modifier.nowBarLockscreenBounds(): Modifier = onPlaced {
+    NowBarLockscreenSpace.topPx = it.positionInRoot().y.roundToInt()
+}
+
+/** The same stack at the bottom of the lock screen. */
+@Composable
+fun NowBarLockscreenPill(isDark: Boolean, modifier: Modifier = Modifier) {
+    val state by MagicBarHub.uiState.collectAsState()
+    var isOpen by remember { mutableStateOf(false) }
+    LaunchedEffect(state.showNowBarLockscreen) { if (!state.showNowBarLockscreen) isOpen = false }
+    if (!state.showNowBarLockscreen) return
+    DisposableEffect(Unit) { onDispose { NowBarLockscreenSpace.topPx = Int.MAX_VALUE } }
+    NowBarStack(
+        state,
+        isDark,
+        isOpen,
+        onOpenChange = { isOpen = it },
+        modifier = modifier.padding(start = 20.dp, top = 10.dp, end = 20.dp),
+    )
+}
+
+/** How far a card goes before it lets the next one come. */
+private const val SWIPE_DP = 56
+
+@Composable
+private fun NowBarStack(
+    state: MagicBarUiState,
     isDark: Boolean,
+    isOpen: Boolean,
+    onOpenChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val state by MagicBarHub.uiState.collectAsState()
     val assets by MagicBarHub.assets.collectAsState()
-    var expandedInPlace by remember { mutableStateOf(false) }
     val items = state.items
-    LaunchedEffect(items.isEmpty()) {
-        if (items.isEmpty()) expandedInPlace = false
+    val index = state.activeIndex.coerceIn(0, items.lastIndex)
+    val current = items[index]
+    val ink = remember(isDark) { MagicInk(isDark) }
+    val scope = rememberCoroutineScope()
+    val haptics = LocalHapticFeedback.current
+    val swipe = remember { Animatable(0f) }
+    val swipeLimit = with(LocalDensity.current) { SWIPE_DP.dp.toPx() }
+    var width by remember { mutableIntStateOf(1) }
+    val drag = rememberDraggableState { delta ->
+        // Alone, it only gives a little.
+        val part = if (items.size > 1) 1f else .25f
+        scope.launch { swipe.snapTo(swipe.value + delta * part) }
     }
-    if (!state.showNowBarShade) return
-    val current = items.getOrNull(state.activeIndex.coerceIn(0, items.lastIndex)) ?: return
 
-    val bounceScale = remember { Animatable(1f) }
-    LaunchedEffect(state.absorbPulseToken) {
-        if (state.absorbPulseToken > 0L) {
-            bounceScale.snapTo(0.94f)
-            bounceScale.animateTo(
-                1f,
-                spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMediumLow),
-            )
+    val arrival = remember { Animatable(1f) }
+    LaunchedEffect(state.arrivedAtMs) {
+        if (state.arrivedAtMs > 0L && state.arrivedId == current.id) {
+            arrival.snapTo(.95f)
+            arrival.animateTo(1f, spring(dampingRatio = .6f, stiffness = 360f))
         }
     }
 
     Column(
         modifier =
-            modifier
-                .fillMaxWidth()
-                .graphicsLayer {
-                    scaleX = bounceScale.value
-                    scaleY = bounceScale.value
-                }
-                .animateContentSize(
-                    animationSpec =
-                        spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow)
-                )
-                .padding(bottom = 8.dp),
+            modifier.fillMaxWidth().widthIn(max = 480.dp).graphicsLayer {
+                scaleX = arrival.value
+                scaleY = arrival.value
+            },
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(7.dp),
     ) {
-        Box(
-            modifier =
-                Modifier.fillMaxWidth()
-                    .animateContentSize(
-                        animationSpec =
-                            spring(
-                                dampingRatio = Spring.DampingRatioNoBouncy,
-                                stiffness = Spring.StiffnessMediumLow,
-                            )
-                    )
-        ) {
+        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+            // The cards below come up while the first one is moved away.
+            if (!isOpen) {
+                val reveal = { (abs(swipe.value) / width * 2f).coerceIn(0f, 1f) }
+                if (items.size >= 3) StackedEdge(ink, depth = 2, reveal)
+                if (items.size >= 2) StackedEdge(ink, depth = 1, reveal)
+            }
             AnimatedContent(
-                targetState = expandedInPlace,
+                targetState = isOpen to current,
+                contentKey = { (open, item) -> "$open|${item.id}" },
+                modifier =
+                    Modifier.onSizeChanged { width = it.width.coerceAtLeast(1) }
+                        .draggable(
+                            drag,
+                            Orientation.Horizontal,
+                            onDragStopped = {
+                                val at = swipe.value
+                                if (items.size > 1 && abs(at) > swipeLimit) {
+                                    haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                                    swipe.animateTo(if (at < 0) -width * 1f else width * 1f, tween(140))
+                                    MagicBarHub.cycleNext(if (at < 0) 1 else -1)
+                                    swipe.snapTo(0f)
+                                } else {
+                                    swipe.animateTo(0f, spring(dampingRatio = .7f, stiffness = 420f))
+                                }
+                            },
+                        )
+                        .graphicsLayer {
+                            translationX = swipe.value
+                            alpha = 1f - (abs(swipe.value) / width).coerceIn(0f, 1f) * .7f
+                        },
                 transitionSpec = {
-                    (fadeIn(tween(200, delayMillis = 35)) +
-                            scaleIn(
-                                initialScale = 0.96f,
-                                animationSpec =
-                                    spring(
-                                        dampingRatio = Spring.DampingRatioNoBouncy,
-                                        stiffness = Spring.StiffnessMediumLow,
-                                    ),
-                            ))
-                        .togetherWith(
-                            fadeOut(tween(150)) +
-                                scaleOut(targetScale = 0.96f, animationSpec = tween(150))
-                        )
-                        .using(
-                            SizeTransform(clip = false) { _, _ ->
-                                spring(
-                                    dampingRatio = Spring.DampingRatioNoBouncy,
-                                    stiffness = Spring.StiffnessMediumLow,
-                                )
-                            }
-                        )
+                    (fadeIn(tween(200, delayMillis = 40)) +
+                            scaleIn(spring(.8f, 420f), initialScale = .95f))
+                        .togetherWith(fadeOut(tween(140)))
+                        .using(SizeTransform(clip = false) { _, _ -> spring(.84f, 420f) })
                 },
-                label = "nowBarShadeExpand",
-            ) { expanded ->
-                if (expanded) {
+                contentAlignment = Alignment.TopCenter,
+                label = "nowBar",
+            ) { (open, item) ->
+                if (open) {
                     MagicBarRichCard(
-                        item = current,
-                        artwork = assets[current.id]?.artwork,
+                        item = item,
+                        asset = assets[item.id],
                         isIsland = false,
                         isDark = isDark,
-                        onAction = { MagicBarHub.performAction(current, it) },
-                        onOpen = { MagicBarHub.openItem(current) },
-                        onCollapse = { expandedInPlace = false },
+                        onAction = { MagicBarHub.performAction(item, it) },
+                        onOpen = { MagicBarHub.openItem(item) },
                     )
                 } else {
-                    StackedGlassPill(
-                        item = current,
-                        artwork = assets[current.id]?.artwork,
-                        stackCount = items.size,
-                        isDark = isDark,
-                        onClick = { expandedInPlace = true },
-                        onSwipe = { delta -> MagicBarHub.cycleNext(delta) },
-                    )
+                    NowBarPill(item, assets[item.id], ink) {
+                        haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
+                        // There is nothing more to see of what is private.
+                        if (item.isRedacted) MagicBarHub.openItem(item) else onOpenChange(true)
+                    }
                 }
             }
         }
-
-        if (items.size > 1) {
-            Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                items.indices.forEach { i ->
-                    val selected = i == state.activeIndex.coerceIn(0, items.lastIndex)
-                    val dotColor =
-                        if (selected) {
-                            if (isDark) Color.White.copy(alpha = 0.85f) else Color.Black.copy(alpha = 0.72f)
-                        } else {
-                            if (isDark) Color.White.copy(alpha = 0.25f) else Color.Black.copy(alpha = 0.18f)
-                        }
-                    Box(
-                        modifier =
-                            Modifier.height(4.dp)
-                                .widthIn(min = if (selected) 14.dp else 4.dp)
-                                .clip(CircleShape)
-                                .background(dotColor)
-                                .clickable { MagicBarHub.selectIndex(i) }
-                    )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (items.size > 1) PageDots(items.size, index, ink.strong)
+            AnimatedVisibility(isOpen, enter = fadeIn(), exit = fadeOut()) {
+                val close = stringResource(R.string.henshin_mb_close)
+                Box(
+                    Modifier.magicButton(close) { onOpenChange(false) }
+                        .padding(horizontal = 12.dp, vertical = 2.dp)
+                ) {
+                    MagicText(close, ink.muted, 12.sp)
                 }
             }
         }
     }
 }
 
-/**
- * Surface 3 of One UI 7-style Live Notifications / Now Bar:
- * compact stacked capsule anchored at the bottom-center of the lockscreen.
- */
+/** The lower edge of a card that is [depth] cards below the first one. */
 @Composable
-fun NowBarLockscreenPill(
-    isDark: Boolean,
-    modifier: Modifier = Modifier,
-) {
-    val state by MagicBarHub.uiState.collectAsState()
-    val assets by MagicBarHub.assets.collectAsState()
-    if (!state.showNowBarLockscreen) return
-    val items = state.items
-    val current = items.getOrNull(state.activeIndex.coerceIn(0, items.lastIndex)) ?: return
-
+private fun StackedEdge(ink: MagicInk, depth: Int, reveal: () -> Float) {
+    val shape = RoundedCornerShape(30.dp)
     Box(
-        modifier = modifier.fillMaxWidth().padding(horizontal = 24.dp),
-        contentAlignment = Alignment.Center,
+        Modifier.fillMaxWidth()
+            .graphicsLayer {
+                val at = depth - reveal()
+                scaleX = 1f - .055f * at
+                scaleY = scaleX
+                translationY = at * 7.dp.toPx()
+                alpha = (1f - .28f * at).coerceIn(0f, 1f)
+            }
+            .height(PILL_DP.dp)
+            .clip(shape)
+            .background(ink.glass)
+            .border(.5.dp, ink.hairline, shape)
+    )
+}
+
+private const val PILL_DP = 60
+
+@Composable
+private fun NowBarPill(
+    item: MagicBarItem,
+    asset: MagicBarAsset?,
+    ink: MagicInk,
+    onClick: () -> Unit,
+) {
+    val accent = ink.accent(item)
+    val shape = RoundedCornerShape(30.dp)
+    Row(
+        modifier =
+            Modifier.fillMaxWidth()
+                .height(PILL_DP.dp)
+                .clip(shape)
+                .background(ink.glass)
+                .border(.5.dp, ink.hairline, shape)
+                .clickable(interactionSource = null, indication = null, onClick = onClick)
+                .padding(start = 11.dp, end = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        StackedGlassPill(
-            item = current,
-            artwork = assets[current.id]?.artwork,
-            stackCount = items.size,
-            isDark = isDark,
-            onClick = { MagicBarHub.openItem(current) },
-            onSwipe = { delta -> MagicBarHub.cycleNext(delta) },
-        )
+        MagicLeading(item, asset, ink, 38.dp, ink.glass)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+            MagicText(item.title, ink.strong, 14.5.sp)
+            if (item.subtitle.isNotEmpty()) {
+                MagicText(item.subtitle, ink.muted, 12.sp, weight = FontWeight.Normal)
+            }
+        }
+        PillEnd(item, ink, accent)
     }
 }
 
+/** The one thing to know or do, at the end of the pill. */
 @Composable
-private fun StackedGlassPill(
-    item: MagicBarItem,
-    artwork: android.graphics.Bitmap?,
-    stackCount: Int,
-    isDark: Boolean,
-    onClick: () -> Unit,
-    onSwipe: (Int) -> Unit,
-) {
-    val bg = if (isDark) MagicPalette.DarkGlass else MagicPalette.LightGlass
-    val hairline = if (isDark) MagicPalette.HairlineDark else MagicPalette.HairlineLight
-    val ink = if (isDark) MagicPalette.LightInk else MagicPalette.DarkInk
-    val muted = if (isDark) MagicPalette.LightMuted else MagicPalette.DarkMuted
-    val accent = MagicPalette.colorFor(item.accent)
-    val timer = rememberChronometerText(item)
-    val spoken = rememberElapsedSpoken(item)
-
-    Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
-        if (stackCount >= 3) {
+private fun PillEnd(item: MagicBarItem, ink: MagicInk, accent: Color) {
+    val toggle = item.actions.firstOrNull { it.kind == MagicBarActionKind.MediaPlayPause }
+    when {
+        toggle != null -> {
+            MagicWaveform(item.isPlaying, accent, maxHeight = 15.dp)
             Box(
-                modifier =
-                    Modifier.fillMaxWidth()
-                        .padding(horizontal = 18.dp, vertical = 8.dp)
-                        .height(54.dp)
-                        .clip(RoundedCornerShape(27.dp))
-                        .background(bg.copy(alpha = 0.55f))
-                        .border(0.5.dp, hairline, RoundedCornerShape(27.dp))
+                Modifier.magicButton(toggle.label) { MagicBarHub.performAction(item, toggle) }
+                    .size(38.dp)
+                    .clip(CircleShape)
+                    .background(ink.fill),
+                contentAlignment = Alignment.Center,
+            ) {
+                PlayPauseGlyph(item.isPlaying, ink.strong, 16.dp)
+            }
+        }
+        item.isChronometer -> MagicText(rememberChronometerText(item), accent, 17.sp)
+        item.category == MagicBarCategory.Charging && item.level != null ->
+            MagicText(
+                item.decimalPercentText.ifEmpty { "${rememberCountUp(item.level)}%" },
+                ink.strong,
+                16.sp,
             )
-        }
-        if (stackCount >= 2) {
-            Box(
-                modifier =
-                    Modifier.fillMaxWidth()
-                        .padding(horizontal = 9.dp, vertical = 4.dp)
-                        .height(56.dp)
-                        .clip(RoundedCornerShape(28.dp))
-                        .background(bg.copy(alpha = 0.78f))
-                        .border(0.5.dp, hairline, RoundedCornerShape(28.dp))
+        item.category == MagicBarCategory.BatteryTemp -> MagicText(item.tempText, ink.strong, 17.sp)
+        item.category == MagicBarCategory.LiveUpdate && item.badgeText.isNotEmpty() ->
+            MagicText(item.badgeText, accent, 15.sp)
+        item.progress != null -> AnimatedRing(item.progress, accent, 26.dp, 3.dp)
+        item.primaryAction != null ->
+            ActionPill(
+                item.primaryAction,
+                ink,
+                accent,
+                Modifier.height(34.dp),
+                onAction = { MagicBarHub.performAction(item, it) },
             )
-        }
-        Row(
-            modifier =
-                Modifier.fillMaxWidth()
-                    .height(58.dp)
-                    .clip(RoundedCornerShape(29.dp))
-                    .background(bg)
-                    .border(0.5.dp, hairline, RoundedCornerShape(29.dp))
-                    .clickable { onClick() }
-                    .pointerInput(item.id) {
-                        var dragX = 0f
-                        detectHorizontalDragGestures(
-                            onDragEnd = {
-                                if (abs(dragX) > 48f) onSwipe(if (dragX < 0) 1 else -1)
-                                dragX = 0f
-                            },
-                            onHorizontalDrag = { _, delta -> dragX += delta },
-                        )
-                    }
-                    .padding(horizontal = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            if (artwork != null && item.category == MagicBarCategory.Media) {
-                val imageBitmap = remember(artwork) { artwork.asImageBitmap() }
-                Image(
-                    bitmap = imageBitmap,
-                    contentDescription = item.title,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.size(36.dp).clip(RoundedCornerShape(10.dp)),
-                )
-            } else if (item.category == MagicBarCategory.Charging && item.level != null) {
-                AnimatedRing(
-                    progress = item.level / 100f,
-                    color = MagicPalette.Emerald,
-                    size = 36.dp,
-                    strokeWidth = 2.8.dp,
-                ) {
-                    MagicCategoryIcon(MagicBarCategory.Charging, MagicPalette.Emerald, size = 16.dp)
-                }
-            } else if (item.category == MagicBarCategory.ScreenRecord) {
-                Box(
-                    modifier =
-                        Modifier.size(36.dp)
-                            .clip(CircleShape)
-                            .background(MagicPalette.Red.copy(alpha = 0.14f)),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    PulsingDot(MagicPalette.Red, size = 11.dp)
-                }
-            } else {
-                Box(
-                    modifier =
-                        Modifier.size(36.dp)
-                            .clip(CircleShape)
-                            .background(accent.copy(alpha = 0.14f)),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    MagicCategoryIcon(
-                        item.category,
-                        accent,
-                        size = 18.dp,
-                        privacyFlags = item.privacyFlags,
-                    )
-                }
-            }
-
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                BasicText(
-                    text = item.title,
-                    style = TextStyle(color = ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                val sub =
-                    when {
-                        item.isChronometer && spoken.isNotEmpty() -> spoken
-                        item.isChronometer -> timer
-                        item.subtitle.isNotEmpty() -> item.subtitle.replace(" • ", " · ")
-                        else -> item.badgeText
-                    }
-                if (sub.isNotEmpty()) {
-                    BasicText(
-                        text = sub,
-                        style =
-                            TextStyle(
-                                color = muted,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Normal,
-                            ),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            }
-
-            if (item.category == MagicBarCategory.Media) {
-                MagicWaveform(
-                    active = item.isPlaying,
-                    accent = item.accent,
-                    barCount = 4,
-                    maxHeight = 14.dp,
-                )
-                val toggleAct =
-                    listOfNotNull(item.primaryAction, item.secondaryAction, item.tertiaryAction)
-                        .firstOrNull { it.kind == MagicBarActionKind.MediaPlayPause }
-                toggleAct?.let { act ->
-                    Box(
-                        modifier =
-                            Modifier.size(34.dp)
-                                .clip(CircleShape)
-                                .background(ink.copy(alpha = if (isDark) 0.12f else 0.07f))
-                                .clickable { MagicBarHub.performAction(item, act) },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        BasicText(
-                            text = if (item.isPlaying) "II" else "▸",
-                            style =
-                                TextStyle(
-                                    color = ink,
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold,
-                                ),
-                        )
-                    }
-                }
-            } else if (item.category == MagicBarCategory.Charging && item.level != null) {
-                val pctText =
-                    item.decimalPercentText.ifEmpty { "${rememberCountUp(item.level, durationMs = 750)}%" }
-                BasicText(
-                    text = pctText,
-                    style =
-                        TextStyle(
-                            color = ink,
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            fontFeatureSettings = "tnum",
-                        ),
-                    maxLines = 1,
-                )
-            } else if (item.category == MagicBarCategory.BatteryTemp && item.tempText.isNotEmpty()) {
-                BasicText(
-                    text = item.tempText,
-                    style =
-                        TextStyle(
-                            color = ink,
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            fontFeatureSettings = "tnum",
-                        ),
-                    maxLines = 1,
-                )
-            } else if (item.isChronometer) {
-                BasicText(
-                    text = timer,
-                    style =
-                        TextStyle(
-                            color = accent,
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            fontFeatureSettings = "tnum",
-                        ),
-                )
-            } else if (item.primaryAction != null) {
-                val act = item.primaryAction
-                Box(
-                    modifier =
-                        Modifier.clip(RoundedCornerShape(16.dp))
-                            .background(
-                                if (act.isDestructive) MagicPalette.Red
-                                else ink.copy(alpha = if (isDark) 0.12f else 0.07f)
-                            )
-                            .clickable { MagicBarHub.performAction(item, act) }
-                            .padding(horizontal = 12.dp, vertical = 7.dp),
-                ) {
-                    BasicText(
-                        text = act.label,
-                        style =
-                            TextStyle(
-                                color = if (act.isDestructive) Color.White else ink,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.SemiBold,
-                            ),
-                        maxLines = 1,
-                    )
-                }
-            }
-        }
+        item.badgeText.isNotEmpty() -> MagicText(item.badgeText, accent, 15.sp)
     }
 }
