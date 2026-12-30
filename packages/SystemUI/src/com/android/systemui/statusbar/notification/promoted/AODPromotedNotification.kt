@@ -63,6 +63,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.unit.Dp
@@ -80,6 +81,7 @@ import com.android.internal.widget.NotificationProgressBar
 import com.android.internal.widget.NotificationProgressDrawable
 import com.android.internal.widget.NotificationProgressModel
 import com.android.systemui.FontStyles
+import com.android.systemui.henshin.glass.HenshinCards
 import com.android.systemui.lifecycle.rememberViewModel
 import com.android.systemui.res.R as systemuiR
 import com.android.systemui.statusbar.notification.promoted.AodPromotedNotificationColor.PrimaryText
@@ -147,7 +149,10 @@ fun AODPromotedNotificationView(
     val borderStroke =
         BorderStroke(BORDER_WIDTH_DP.dp, SecondaryText.brush.value.copy(alpha = BORDER_ALPHA))
 
-    val borderRadius = dimensionResource(systemuiR.dimen.notification_corner_radius)
+    val context = LocalContext.current
+    val originalRadius = dimensionResource(systemuiR.dimen.notification_corner_radius)
+    val borderRadius =
+        with(LocalDensity.current) { HenshinCards.radius(context, originalRadius.toPx()).toDp() }
     val borderShape = RoundedCornerShape(borderRadius)
 
     val maxHeight =
