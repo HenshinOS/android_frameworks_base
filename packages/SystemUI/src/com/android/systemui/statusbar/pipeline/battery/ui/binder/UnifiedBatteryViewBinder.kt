@@ -30,11 +30,15 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import com.android.compose.theme.PlatformTheme
 import com.android.systemui.compose.modifiers.sysuiResTag
+import com.android.systemui.henshin.statusbar.HenshinStatusBarStyle
+import com.android.systemui.henshin.statusbar.HenshinStatusBarTuningState
+import com.android.systemui.henshin.statusbar.HenshinUnifiedStatusState
 import com.android.systemui.lifecycle.rememberViewModel
 import com.android.systemui.lifecycle.repeatWhenAttached
 import com.android.systemui.scene.shared.flag.SceneContainerFlag
 import com.android.systemui.statusbar.phone.domain.interactor.IsAreaDark
 import com.android.systemui.statusbar.pipeline.battery.ui.composable.BatteryWithPercent
+import com.android.systemui.statusbar.pipeline.battery.ui.composable.UnifiedStatusCluster
 import com.android.systemui.statusbar.pipeline.battery.ui.viewmodel.BatteryViewModel
 import kotlinx.coroutines.flow.Flow
 
@@ -66,15 +70,35 @@ object UnifiedBatteryViewBinder {
                                 }
                             val isDark by
                                 isAreaDark.collectAsStateWithLifecycle(IsAreaDark { true })
-                            BatteryWithPercent(
-                                modifier =
-                                    Modifier
-                                        .wrapContentSize()
-                                        .sysuiResTag(BatteryViewModel.TEST_TAG),
-                                viewModel = viewModel,
-                                isDarkProvider = { isDark },
-                                showPercent = viewModel.isBatteryPercentSettingEnabled,
-                            )
+                            val modifier =
+                                Modifier.wrapContentSize().sysuiResTag(BatteryViewModel.TEST_TAG)
+                            val style by
+                                HenshinStatusBarStyle.style.collectAsStateWithLifecycle()
+                            val tuning by
+                                HenshinStatusBarTuningState.tuning.collectAsStateWithLifecycle()
+                            if (tuning.isUnifiedClusterActive(style)) {
+                                val snapshot by
+                                    HenshinUnifiedStatusState.snapshot
+                                        .collectAsStateWithLifecycle()
+                                UnifiedStatusCluster(
+                                    mode = tuning.unifiedClusterMode,
+                                    viewModel = viewModel,
+                                    snapshot = snapshot,
+                                    isDarkProvider = { isDark },
+                                    showPercent =
+                                        viewModel.isBatteryPercentSettingEnabled ||
+                                            viewModel.isBatteryPercentInsideIconSettingEnabled,
+                                    sizeDp = tuning.clusterSizeDp,
+                                    modifier = modifier,
+                                )
+                            } else {
+                                BatteryWithPercent(
+                                    modifier = modifier,
+                                    viewModel = viewModel,
+                                    isDarkProvider = { isDark },
+                                    showPercent = viewModel.isBatteryPercentSettingEnabled,
+                                )
+                            }
                         }
                     }
                 }

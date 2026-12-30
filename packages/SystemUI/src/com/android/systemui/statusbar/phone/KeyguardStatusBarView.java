@@ -44,6 +44,8 @@ import androidx.annotation.Nullable;
 import androidx.annotation.VisibleForTesting;
 
 import com.android.settingslib.Utils;
+import com.android.systemui.henshin.statusbar.HenshinStatusBarStyle;
+import com.android.systemui.henshin.statusbar.HenshinStatusBarTuningState;
 import com.android.systemui.plugins.DarkIconDispatcher.DarkReceiver;
 import com.android.systemui.res.R;
 import com.android.systemui.statusbar.layout.StatusBarContentInsetsProvider;
@@ -113,6 +115,7 @@ public class KeyguardStatusBarView extends RelativeLayout {
     private int mTopClipping;
     private final Rect mClipRect = new Rect(0, 0, 0, 0);
     private boolean mIsUserSwitcherEnabled;
+    private final Runnable mHenshinTuningListener = this::updateHenshinCluster;
 
     public KeyguardStatusBarView(Context context, AttributeSet attrs) {
         super(context, attrs);
@@ -211,6 +214,37 @@ public class KeyguardStatusBarView extends RelativeLayout {
                 mPadding.left);
         lp.setMarginStart(marginStart);
         mCarrierLabel.setLayoutParams(lp);
+    }
+
+    @Override
+    protected void onAttachedToWindow() {
+        super.onAttachedToWindow();
+        HenshinStatusBarTuningState.INSTANCE.addListener(mHenshinTuningListener);
+        updateHenshinCluster();
+    }
+
+    @Override
+    protected void onDetachedFromWindow() {
+        super.onDetachedFromWindow();
+        HenshinStatusBarTuningState.INSTANCE.removeListener(mHenshinTuningListener);
+    }
+
+    /** The cluster around the battery already has the networks, and says when there is no SIM. */
+    private void updateHenshinCluster() {
+        final boolean isActive = HenshinStatusBarTuningState.INSTANCE.getTuning().getValue()
+                .isUnifiedClusterActive(HenshinStatusBarStyle.INSTANCE.getStyle().getValue());
+        final String[] slots = {
+                mContext.getString(com.android.internal.R.string.status_bar_mobile),
+                mContext.getString(com.android.internal.R.string.status_bar_wifi),
+                "stacked_mobile"};
+        for (String slot : slots) {
+            if (isActive) {
+                mStatusIconContainer.addIgnoredSlot(slot);
+            } else {
+                mStatusIconContainer.removeIgnoredSlot(slot);
+            }
+        }
+        mCarrierLabel.setVisibility(isActive ? View.GONE : View.VISIBLE);
     }
 
     void loadDimens() {
