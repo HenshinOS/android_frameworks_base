@@ -29,6 +29,7 @@ import static android.os.UserHandle.USER_SYSTEM;
 import static android.os.UserHandle.getCallingUserId;
 import static android.os.UserManager.isVisibleBackgroundUsersEnabled;
 
+import static com.android.server.display.color.DisplayTransformManager.LEVEL_COLOR_MATRIX_HENSHIN_TUNING;
 import static com.android.server.display.color.DisplayTransformManager.LEVEL_COLOR_MATRIX_NIGHT_DISPLAY;
 
 import android.Manifest;
@@ -489,6 +490,11 @@ public final class ColorDisplayService extends SystemService {
                                 onReduceBrightColorsStrengthLevelChanged();
                                 mHandler.sendEmptyMessage(MSG_APPLY_REDUCE_BRIGHT_COLORS);
                                 break;
+                            default:
+                                if (HenshinColorTuning.KEYS.contains(setting)) {
+                                    applyHenshinColorTuning();
+                                }
+                                break;
                         }
                     }
                 }
@@ -526,6 +532,11 @@ public final class ColorDisplayService extends SystemService {
                     false /* notifyForDescendants */, mContentObserver, mCurrentUser);
         }
 
+        for (String key : HenshinColorTuning.KEYS) {
+            cr.registerContentObserver(Secure.getUriFor(key),
+                    false /* notifyForDescendants */, mContentObserver, mCurrentUser);
+        }
+
         // Apply the accessibility settings first, since they override most other settings.
         setUpColorInversionAccessibility();
         setUpDaltonizerAccessibility();
@@ -537,6 +548,7 @@ public final class ColorDisplayService extends SystemService {
         // Set the color mode, if valid, and immediately apply the updated tint matrix based on the
         // existing activated state. This ensures consistency of tint across the color mode change.
         onDisplayColorModeChanged(getColorModeInternal());
+        applyHenshinColorTuning();
 
         final DisplayTransformManager dtm = getLocalService(DisplayTransformManager.class);
         if (mNightDisplayTintController.isAvailable(getContext())) {
@@ -742,10 +754,23 @@ public final class ColorDisplayService extends SystemService {
         dtm.setColorMode(mode, mNightDisplayTintController.getMatrix(),
                 mReduceBrightColorsTintController.getMatrix(),
                 getCompositionColorSpace(mode));
+        // The mode decides whether the matrix is for linear light.
+        applyHenshinColorTuning();
 
         if (mDisplayWhiteBalanceTintController.isAvailable(getContext())) {
             updateDisplayWhiteBalanceStatus();
         }
+    }
+
+    private void applyHenshinColorTuning() {
+        if (mCurrentUser == UserHandle.USER_NULL
+                || !ColorDisplayManager.isColorTransformAccelerated(getContext())) {
+            return;
+        }
+        final DisplayTransformManager dtm = getLocalService(DisplayTransformManager.class);
+        dtm.setColorMatrix(LEVEL_COLOR_MATRIX_HENSHIN_TUNING,
+                HenshinColorTuning.read(getContext().getContentResolver(), mCurrentUser)
+                        .toMatrix(dtm.needsLinearColorMatrix()));
     }
 
     private void onAccessibilityActivated() {
@@ -1304,6 +1329,14 @@ public final class ColorDisplayService extends SystemService {
         pw.println("Global saturation:");
         if (mGlobalSaturationTintController.isAvailable(getContext())) {
             pw.println("    Activated: " + mGlobalSaturationTintController.isActivated());
+        } else {
+            pw.println("    Not available");
+        }
+
+        pw.println("Henshin color tuning:");
+        if (mCurrentUser != UserHandle.USER_NULL
+                && ColorDisplayManager.isColorTransformAccelerated(getContext())) {
+            HenshinColorTuning.read(getContext().getContentResolver(), mCurrentUser).dump(pw);
         } else {
             pw.println("    Not available");
         }
