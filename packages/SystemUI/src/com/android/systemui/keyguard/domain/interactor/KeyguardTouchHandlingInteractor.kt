@@ -36,6 +36,7 @@ import com.android.systemui.dagger.SysUISingleton
 import com.android.systemui.dagger.qualifiers.Application
 import com.android.systemui.deviceentry.domain.interactor.DeviceEntryFaceAuthInteractor
 import com.android.systemui.deviceentry.domain.interactor.DeviceEntryInteractor
+import com.android.systemui.henshin.lockscreen.HenshinLockscreenEditor
 import com.android.systemui.inputdevice.data.repository.PointerDeviceRepository
 import com.android.systemui.keyguard.data.repository.KeyguardRepository
 import com.android.systemui.keyguard.shared.model.KeyguardState
@@ -209,7 +210,8 @@ constructor(
             return
         }
 
-        showMenu()
+        // The editor of HenshinOS opens at once, as there is nothing to choose before.
+        if (HenshinLockscreenEditor.isThere(context)) showSettings() else showMenu()
     }
 
     /** Notifies that the user has touched outside of the pop-up. */

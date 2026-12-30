@@ -30,6 +30,7 @@ import com.android.systemui.Flags
 import com.android.systemui.animation.ActivityTransitionAnimator
 import com.android.systemui.common.ui.binder.IconViewBinder
 import com.android.systemui.common.ui.binder.TextViewBinder
+import com.android.systemui.henshin.lockscreen.HenshinLockscreenEditor
 import com.android.systemui.keyguard.ui.viewmodel.KeyguardRootViewModel
 import com.android.systemui.keyguard.ui.viewmodel.KeyguardSettingsMenuViewModel
 import com.android.systemui.keyguard.ui.viewmodel.KeyguardTouchHandlingViewModel
@@ -110,6 +111,18 @@ object KeyguardSettingsViewBinder {
                             viewModel.shouldOpenSettings
                                 .filter { it }
                                 .collect {
+                                    // The menu does this when it appears.
+                                    if (!view.isVisible && !Flags.msdlFeedback()) {
+                                        vibratorHelper.vibrate(
+                                            if (
+                                                KeyguardBottomAreaVibrations.areAllPrimitivesSupported
+                                            ) {
+                                                KeyguardBottomAreaVibrations.Activated
+                                            } else {
+                                                KeyguardBottomAreaVibrations.ActivatedAlt
+                                            }
+                                        )
+                                    }
                                     navigateToLockScreenSettings(
                                         activityStarter = activityStarter,
                                         view = view,
@@ -145,9 +158,15 @@ object KeyguardSettingsViewBinder {
     /** Opens the wallpaper picker screen after the device is unlocked by the user. */
     private fun navigateToLockScreenSettings(activityStarter: ActivityStarter, view: View) {
         activityStarter.postStartActivityDismissingKeyguard(
-            WallpaperPickerIntentUtils.getIntent(view.context, LAUNCH_SOURCE_KEYGUARD),
+            HenshinLockscreenEditor.intent(view.context)
+                ?: WallpaperPickerIntentUtils.getIntent(view.context, LAUNCH_SOURCE_KEYGUARD),
             /* delay= */ 0,
-            /* animationController= */ ActivityTransitionAnimator.Controller.fromView(view),
+            // Without the menu there is nothing for the activity to grow out of.
+            /* animationController= */ if (view.isVisible) {
+                ActivityTransitionAnimator.Controller.fromView(view)
+            } else {
+                null
+            },
             /* customMessage= */ view.context.getString(R.string.keyguard_unlock_to_customize_ls),
         )
     }
