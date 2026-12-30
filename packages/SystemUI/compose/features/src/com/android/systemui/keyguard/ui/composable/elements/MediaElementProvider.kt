@@ -21,11 +21,18 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.android.compose.animation.scene.ElementContentScope
 import com.android.systemui.dagger.SysUISingleton
+import com.android.systemui.henshin.controls.HenshinControlsRepository
+import com.android.systemui.henshin.controls.rememberPanelGlass
+import com.android.systemui.henshin.notifications.HenshinPlayer
 import com.android.systemui.keyguard.ui.viewmodel.KeyguardMediaViewModel
 import com.android.systemui.lifecycle.rememberViewModel
 import com.android.systemui.media.remedia.ui.compose.Media
@@ -36,6 +43,7 @@ import com.android.systemui.plugins.keyguard.ui.composable.elements.LockscreenEl
 import com.android.systemui.plugins.keyguard.ui.composable.elements.LockscreenElementProvider
 import com.android.systemui.plugins.keyguard.ui.composable.elements.LockscreenScope
 import com.android.systemui.shade.ShadeDisplayAware
+import com.android.systemui.window.domain.interactor.WindowRootViewBlurInteractor
 import javax.inject.Inject
 import kotlin.collections.List
 
@@ -45,6 +53,8 @@ class MediaElementProvider
 constructor(
     @ShadeDisplayAware private val context: Context,
     private val mediaViewModelFactory: KeyguardMediaViewModel.Factory,
+    private val henshinControls: HenshinControlsRepository,
+    private val blurInteractor: WindowRootViewBlurInteractor,
 ) : LockscreenElementProvider {
     override val elements: List<LockscreenElement> by lazy { listOf(MediaCarouselElement()) }
 
@@ -63,6 +73,23 @@ constructor(
                 enter = expandVertically(expandFrom = Alignment.Top),
                 exit = fadeOut(),
             ) {
+                val isHenshin by henshinControls.isHenshin.collectAsStateWithLifecycle()
+                if (isHenshin) {
+                    val isBlurred by
+                        blurInteractor.isBlurCurrentlySupported.collectAsStateWithLifecycle()
+                    HenshinPlayer(
+                        viewModel.mediaViewModelFactory,
+                        rememberPanelGlass(
+                            henshinControls,
+                            isBlurred,
+                            isLockscreen = true,
+                        ),
+                        viewModel::onSwipeToDismiss,
+                        // As far from the notifications as they are from each other.
+                        Modifier.fillMaxWidth().padding(bottom = 4.dp),
+                    )
+                    return@AnimatedVisibility
+                }
                 Media(
                     viewModelFactory = viewModel.mediaViewModelFactory,
                     presentationStyle = MediaPresentationStyle.Default,
