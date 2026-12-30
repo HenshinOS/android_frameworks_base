@@ -649,13 +649,16 @@ constructor(
                                         // shade expands.
                                         // They leave sideways, when the panels slide.
                                         emitAll(
+                                            // Only a change counts, or else each transition
+                                            // would show them again, for example on the bouncer.
                                             combine(
-                                                shadeInteractor.qsExpansion,
-                                                sceneInteractor.transitionStateFlow,
-                                            ) { qsExpansion, transitionState ->
-                                                if (PanelSlide.isSliding(transitionState)) 1f
-                                                else 1f - qsExpansion
-                                            }
+                                                    shadeInteractor.qsExpansion,
+                                                    sceneInteractor.transitionStateFlow,
+                                                ) { qsExpansion, transitionState ->
+                                                    if (PanelSlide.isSliding(transitionState)) 1f
+                                                    else 1f - qsExpansion
+                                                }
+                                                .distinctUntilChanged()
                                         )
                                     }
                                 }
