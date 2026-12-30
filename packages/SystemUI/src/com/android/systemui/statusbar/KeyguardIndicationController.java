@@ -108,6 +108,8 @@ import com.android.systemui.deviceentry.domain.interactor.DeviceEntryBiometricSe
 import com.android.systemui.deviceentry.domain.interactor.DeviceEntryFaceAuthInteractor;
 import com.android.systemui.deviceentry.domain.interactor.DeviceEntryFingerprintAuthInteractor;
 import com.android.systemui.dock.DockManager;
+import com.android.systemui.henshin.glass.HenshinCards;
+import com.android.systemui.henshin.lock.HenshinCharging;
 import com.android.systemui.keyguard.KeyguardIndication;
 import com.android.systemui.keyguard.KeyguardIndicationRotateTextViewController;
 import com.android.systemui.keyguard.ScreenLifecycle;
@@ -668,7 +670,8 @@ public class KeyguardIndicationController {
             mRotateTextViewController.updateIndication(
                     INDICATION_TYPE_BATTERY,
                     new KeyguardIndication.Builder()
-                            .setMessage(powerIndication)
+                            .setMessage(HenshinCharging.withBolt(
+                                    mContext, powerIndication, getInitialTextColorState()))
                             .setTextColor(getInitialTextColorState())
                             .build(),
                     animate);
@@ -1244,6 +1247,11 @@ public class KeyguardIndicationController {
     }
 
     protected String computePowerChargingStringIndication() {
+        if (HenshinCards.isOn()) {
+            return HenshinCharging.text(mContext, mBatteryLevel, mPowerCharged,
+                    mPowerPluggedInWired ? mChargingSpeed : BatteryStatus.CHARGING_REGULAR,
+                    mBatteryDead ? 0 : mChargingTimeRemaining);
+        }
         if (mPowerCharged) {
             return mContext.getResources().getString(R.string.keyguard_charged);
         }

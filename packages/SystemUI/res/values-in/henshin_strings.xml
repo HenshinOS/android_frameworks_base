@@ -96,4 +96,11 @@
     <plurals name="henshin_mb_devices">
         <item quantity="other">%1$d perangkat</item>
     </plurals>
+
+    <!-- The lock screen while the phone is charged -->
+    <string name="henshin_lock_charging">Mengisi daya %1$s</string>
+    <string name="henshin_lock_charging_fast">Mengisi cepat %1$s</string>
+    <string name="henshin_lock_charging_slowly">Mengisi lambat %1$s</string>
+    <string name="henshin_lock_charging_time">%1$s · penuh dalam %2$s</string>
+    <string name="henshin_lock_charged">Daya penuh</string>
 </resources>

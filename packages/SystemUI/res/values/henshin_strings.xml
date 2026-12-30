@@ -116,4 +116,11 @@
         <item quantity="one">%1$d device</item>
         <item quantity="other">%1$d devices</item>
     </plurals>
+
+    <!-- The lock screen while the phone is charged -->
+    <string name="henshin_lock_charging">Charging %1$s</string>
+    <string name="henshin_lock_charging_fast">Fast charging %1$s</string>
+    <string name="henshin_lock_charging_slowly">Slowly charging %1$s</string>
+    <string name="henshin_lock_charging_time">%1$s · full in %2$s</string>
+    <string name="henshin_lock_charged">Fully charged</string>
 </resources>
