@@ -181,6 +181,7 @@ public class StatusBarIconView extends AnimatedImageView implements StatusIconDi
     private boolean mIncreasedSize;
     private boolean mShowsConversation;
     private boolean mForceOriginalColor;
+    private float mDrawingScale = 1f;
     @Nullable
     private Drawable mColoredAppIcon;
     private float mDozeAmount;
@@ -273,7 +274,7 @@ public class StatusBarIconView extends AnimatedImageView implements StatusIconDi
         iconScale = iconScale * (imageBounds / (float) originalOuterBounds);
 
         // scale image to fit new icon size
-        mIconScale = iconScale * mScaleToFitNewIconSize;
+        mIconScale = iconScale * mScaleToFitNewIconSize * mDrawingScale;
 
         updatePivot();
     }
@@ -526,6 +527,14 @@ public class StatusBarIconView extends AnimatedImageView implements StatusIconDi
         updateDrawable(false /* withClear */);
         updateIconColor();
         maybeUpdateIconScaleDimens();
+    }
+
+    /** Draws the icon of a notification at a part of its size. Its place stays as wide. */
+    public void setDrawingScale(float scale) {
+        if (mDrawingScale == scale) return;
+        mDrawingScale = scale;
+        maybeUpdateIconScaleDimens();
+        invalidate();
     }
 
     public boolean isShowingColoredAppIcon() {

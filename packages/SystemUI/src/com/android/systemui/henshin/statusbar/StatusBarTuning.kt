@@ -5,6 +5,8 @@
 
 package com.android.systemui.henshin.statusbar
 
+import kotlin.math.roundToInt
+
 /**
  * Device-agnostic status bar customization state for colored notification icons, dual status bar
  * mode, height/padding adjustments, and icon density. Kept free of Android so it can be tested on
@@ -25,6 +27,8 @@ data class StatusBarTuning(
     val systemIconSpacingDp: Int = 0,
     /** Extra spacing between notification icons, in dp. */
     val notifIconSpacingDp: Int = 0,
+    /** Whether the notification icons are smaller and closer, so that more of them fit. */
+    val compactNotifIcons: Boolean = true,
     /** Unified status+battery cluster mode (0=Off, 1=OrbitalRing, 2=HenshinHalo, 3=DuoPill). */
     val unifiedClusterMode: UnifiedClusterMode = UnifiedClusterMode.Off,
     /** Height of the unified cluster, in dp. The row of the status bar may hold less. */
@@ -59,6 +63,19 @@ data class StatusBarTuning(
         minOf(clusterSizeDp * density, row1HeightPx - 2 * CLUSTER_MARGIN_DP * density)
             .toInt()
             .coerceAtLeast(0)
+
+    /**
+     * The space between the places of two notification icons that are [slotPx] wide, in pixels. The
+     * places overlap in the compact layout, and only what is drawn in them does not.
+     */
+    fun notifIconSpacingPx(slotPx: Int, density: Float): Int {
+        val closer = if (compactNotifIcons) slotPx * (COMPACT_PITCH - 1f) else 0f
+        return (closer + notifIconSpacingDp * density).roundToInt()
+    }
+
+    /** How far the first notification icon moves to the clock, in pixels. */
+    fun notifIconShiftPx(slotPx: Int): Int =
+        if (compactNotifIcons) (slotPx * COMPACT_SHIFT).roundToInt() else 0
 
     /** Dual status bar collapses automatically to a single row in landscape. */
     fun isDualBarActive(isLandscape: Boolean): Boolean = dualStatusBar && !isLandscape
@@ -119,6 +136,7 @@ data class StatusBarTuning(
         const val KEY_TOP_OFFSET_DP = "henshin_sb_padding_top_dp"
         const val KEY_SYSTEM_ICON_SPACING_DP = "henshin_sb_icon_spacing_dp"
         const val KEY_NOTIF_ICON_SPACING_DP = "henshin_sb_notif_spacing_dp"
+        const val KEY_COMPACT_NOTIF = "henshin_sb_compact_notifs"
         const val KEY_UNIFIED_CLUSTER = "henshin_sb_unified_cluster"
         const val KEY_CLUSTER_SIZE_DP = "henshin_sb_cluster_size_dp"
 
@@ -139,6 +157,14 @@ data class StatusBarTuning(
         const val MIN_CLUSTER_SIZE_DP = 20
         const val MAX_CLUSTER_SIZE_DP = 32
         const val CLUSTER_MARGIN_DP = 1
+
+        /** The size of a compact notification icon, of the normal one. */
+        const val COMPACT_SCALE = .8f
+        /** From one compact icon to the next, of the place of a normal one. */
+        const val COMPACT_PITCH = .69f
+        private const val COMPACT_SHIFT = .14f
+        /** The width of the bar is the limit in the compact layout, and not a number. */
+        const val COMPACT_MAX_ICONS = 12
 
         val Default = StatusBarTuning()
 

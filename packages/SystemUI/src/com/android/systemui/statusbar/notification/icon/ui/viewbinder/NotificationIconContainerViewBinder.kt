@@ -27,10 +27,10 @@ import com.android.app.tracing.coroutines.launchTraced as launch
 import com.android.app.tracing.traceSection
 import com.android.internal.R as RInternal
 import com.android.internal.statusbar.StatusBarIcon
-import android.util.TypedValue
 import com.android.internal.util.ContrastColorUtil
 import com.android.systemui.common.ui.ConfigurationState
 import com.android.systemui.henshin.statusbar.HenshinStatusBarTuningState
+import com.android.systemui.henshin.statusbar.StatusBarTuning
 import com.android.systemui.lifecycle.repeatWhenAttached
 import com.android.systemui.res.R
 import com.android.systemui.statusbar.StatusBarIconView
@@ -70,18 +70,19 @@ object NotificationIconContainerViewBinder {
         val logTag = "statusbar[$displayId]"
         view.setLogTag(logTag)
         launch {
-            HenshinStatusBarTuningState.tuning
-                .map { it.notifIconSpacingDp }
+            val slotSize = configuration.getDimensionPixelSize(RInternal.dimen.status_bar_icon_size_sp)
+            combine(HenshinStatusBarTuningState.tuning, slotSize) { tuning, slot ->
+                    val density = view.resources.displayMetrics.density
+                    tuning.notifIconSpacingPx(slot, density) to tuning.notifIconShiftPx(slot)
+                }
                 .distinctUntilChanged()
-                .collect { spacingDp ->
-                    val spacingPx =
-                        TypedValue.applyDimension(
-                                TypedValue.COMPLEX_UNIT_DIP,
-                                spacingDp.toFloat(),
-                                view.resources.displayMetrics,
-                            )
-                            .toInt()
-                    view.setIconSpacingPx(spacingPx)
+                .collect { (spacing, shift) ->
+                    // What is drawn is as far from both ends of the container as before.
+                    view.setActualPaddingStart((view.paddingStart - shift).toFloat())
+                    view.setActualPaddingEnd((view.paddingEnd - shift).toFloat())
+                    view.setReservesDotOnly(shift > 0)
+                    view.setIconSpacingPx(spacing)
+                    view.requestLayout()
                 }
         }
         launch {
@@ -102,12 +103,26 @@ object NotificationIconContainerViewBinder {
                 viewStore = viewStore,
                 useMatchParentHeight = true,
             ) { _, sbiv ->
-                StatusBarIconViewBinder.bindIconColors(
-                    sbiv,
-                    iconColors,
-                    contrastColorUtil,
-                    coloredIcons,
-                )
+                coroutineScope {
+                    launch {
+                        HenshinStatusBarTuningState.tuning
+                            .map { it.compactNotifIcons }
+                            .distinctUntilChanged()
+                            .collect { isCompact ->
+                                sbiv.setDrawingScale(
+                                    if (isCompact) StatusBarTuning.COMPACT_SCALE else 1f
+                                )
+                            }
+                    }
+                    launch {
+                        StatusBarIconViewBinder.bindIconColors(
+                            sbiv,
+                            iconColors,
+                            contrastColorUtil,
+                            coloredIcons,
+                        )
+                    }
+                }
             }
         }
         launch { viewModel.animationsEnabled.bindAnimationsEnabled(view) }

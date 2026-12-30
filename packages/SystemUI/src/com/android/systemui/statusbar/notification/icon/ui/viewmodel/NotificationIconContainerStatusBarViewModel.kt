@@ -20,6 +20,9 @@ import android.graphics.Rect
 import com.android.systemui.dagger.qualifiers.Background
 import com.android.systemui.dagger.qualifiers.Main
 import com.android.systemui.dump.DumpManager
+import com.android.systemui.henshin.magicbar.MagicBarHub
+import com.android.systemui.henshin.statusbar.HenshinStatusBarTuningState
+import com.android.systemui.henshin.statusbar.StatusBarTuning
 import com.android.systemui.keyguard.domain.interactor.KeyguardInteractor
 import com.android.systemui.plugins.DarkIconDispatcher
 import com.android.systemui.res.R
@@ -74,11 +77,19 @@ constructor(
 
     /** [NotificationIconsViewData] indicating which icons to display in the view. */
     val icons: Flow<NotificationIconsViewData> =
-        iconsInteractor.statusBarNotifs
-            .map { entries ->
+        combine(
+                iconsInteractor.statusBarNotifs,
+                HenshinStatusBarTuningState.tuning
+                    .map { it.compactNotifIcons }
+                    .distinctUntilChanged(),
+                MagicBarHub.uiState.map { it.notificationsInStatusBar }.distinctUntilChanged(),
+            ) { entries, isCompact, shown ->
                 NotificationIconsViewData(
-                    visibleIcons = entries.mapNotNull { it.toIconInfo(it.statusBarIcon) },
-                    iconLimit = maxIcons,
+                    visibleIcons =
+                        entries
+                            .filter { it.notifKey !in shown }
+                            .mapNotNull { it.toIconInfo(it.statusBarIcon) },
+                    iconLimit = if (isCompact) StatusBarTuning.COMPACT_MAX_ICONS else maxIcons,
                 )
             }
             .flowOn(bgContext)

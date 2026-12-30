@@ -29,6 +29,7 @@ import com.android.systemui.dagger.qualifiers.Background
 import com.android.systemui.desktop.domain.interactor.DesktopInteractor
 import com.android.systemui.display.dagger.SystemUIDisplaySubcomponent.DisplayAware
 import com.android.systemui.display.dagger.SystemUIDisplaySubcomponent.DisplayId
+import com.android.systemui.henshin.magicbar.MagicBarHub
 import com.android.systemui.henshin.statusbar.HenshinStatusBarRepository
 import com.android.systemui.henshin.statusbar.StatusBarStyle
 import com.android.systemui.henshin.statusbar.StatusBarTuning
@@ -565,8 +566,10 @@ constructor(
         combine(
             hasOngoingActivityChips,
             statusBarVisibilityInteractor.canShowOngoingActivityChips,
-        ) { hasChips, canShowChips ->
-            hasChips && canShowChips
+            // The island and the Now Bar show them instead, so the notification icons can stay.
+            MagicBarHub.uiState.map { it.shouldHideStatusBarOngoingChips },
+        ) { hasChips, canShowChips, areChipsReplaced ->
+            hasChips && canShowChips && !areChipsReplaced
         }
 
     override val hideStartSideContentForHeadsUp: Flow<Boolean> =

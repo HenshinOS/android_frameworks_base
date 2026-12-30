@@ -115,6 +115,7 @@ public class NotificationIconContainer extends ViewGroup {
     private int mCannedAnimationStartIndex = -1;
     private int mIconSize;
     private int mIconSpacingPx;
+    private boolean mReservesDotOnly;
     private boolean mDisallowNextAnimation;
     private boolean mAnimationsEnabled = true;
     private ArrayMap<String, StatusBarIcon> mReplacingIcons;
@@ -194,6 +195,17 @@ public class NotificationIconContainer extends ViewGroup {
     public boolean hasOverlappingRendering() {
         // Does the same as "AlphaOptimizedFrameLayout".
         return false;
+    }
+
+    /**
+     * Whether only the dot itself has to fit after the last icon, and not a place that is as wide
+     * as an icon. The dot is in the middle of its place.
+     */
+    public void setReservesDotOnly(boolean reservesDotOnly) {
+        if (mReservesDotOnly != reservesDotOnly) {
+            mReservesDotOnly = reservesDotOnly;
+            requestLayout();
+        }
     }
 
     public void setIconSpacingPx(int spacingPx) {
@@ -450,7 +462,11 @@ public class NotificationIconContainer extends ViewGroup {
             // If the child is not the last child, we need to ensure that we have room for the next
             // icon and the dot. The dot could be as large as an icon, so verify that we have room
             // for 2 icons.
-            return translationX + effectiveStep + iconSize > layoutEnd;
+            float dotSpace =
+                    mReservesDotOnly ? (iconSize + mStaticDotDiameter) / 2f : iconSize;
+            // What is drawn of an icon can end after its bounds, but the dot is cut there.
+            float end = mReservesDotOnly ? Math.min(layoutEnd, getActualWidth()) : layoutEnd;
+            return translationX + effectiveStep + dotSpace > end;
         }
     }
 

@@ -36,6 +36,9 @@ constructor(@Application scope: CoroutineScope, settings: SecureSettingsReposito
     private val coloredNotifsFlow: Flow<Boolean> =
         settings.intSetting(StatusBarTuning.KEY_COLORED_NOTIF, 0).map { it != 0 }
 
+    private val compactNotifsFlow: Flow<Boolean> =
+        settings.intSetting(StatusBarTuning.KEY_COMPACT_NOTIF, 1).map { it != 0 }
+
     private val dualBarFlow: Flow<Boolean> =
         settings.intSetting(StatusBarTuning.KEY_DUAL_BAR, 0).map { it != 0 }
 
@@ -99,10 +102,10 @@ constructor(@Application scope: CoroutineScope, settings: SecureSettingsReposito
                     notifSpacing ->
                     Quad(side, top, sysSpacing, notifSpacing)
                 },
-                unifiedClusterFlow,
-                clusterSizeFlow,
+                combine(unifiedClusterFlow, clusterSizeFlow) { mode, size -> mode to size },
+                compactNotifsFlow,
                 refreshRateStyleFlow,
-            ) { first, second, clusterMode, clusterSize, refreshRateStyle ->
+            ) { first, second, (clusterMode, clusterSize), compactNotifs, refreshRateStyle ->
                 StatusBarTuning(
                         coloredNotifIcons = first.a,
                         dualStatusBar = first.b,
@@ -112,6 +115,7 @@ constructor(@Application scope: CoroutineScope, settings: SecureSettingsReposito
                         topPaddingOffsetDp = second.b,
                         systemIconSpacingDp = second.c,
                         notifIconSpacingDp = second.d,
+                        compactNotifIcons = compactNotifs,
                         unifiedClusterMode = clusterMode,
                         clusterSizeDp = clusterSize,
                         refreshRateStyle = refreshRateStyle,

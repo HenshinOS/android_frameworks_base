@@ -39,6 +39,7 @@ import com.android.systemui.dagger.qualifiers.Application
 import com.android.systemui.dagger.qualifiers.Background
 import com.android.systemui.dagger.qualifiers.Main
 import com.android.systemui.henshin.statusbar.HenshinStatusBarTuningState
+import com.android.systemui.henshin.statusbar.SquareAppIcon
 import com.android.systemui.henshin.statusbar.StatusBarTuning
 import com.android.systemui.res.R
 import com.android.systemui.shade.ShadeDisplayAware
@@ -100,6 +101,7 @@ constructor(
         ConcurrentHashMap<String, Job>()
     private val coloredAppIconCache = LruCache<String, Drawable>(48)
     @Volatile private var coloredNotifIconsEnabled: Boolean = false
+    @Volatile private var squareNotifIcons: Boolean = false
 
     fun addIconsUpdateListener(listener: OnIconUpdateRequiredListener) {
         onIconUpdateRequiredListeners += listener
@@ -113,10 +115,11 @@ constructor(
         notifCollection.addCollectionListener(entryListener)
         applicationCoroutineScope.launch {
             HenshinStatusBarTuningState.tuning
-                .map { it.coloredNotifIcons }
+                .map { it.coloredNotifIcons to it.compactNotifIcons }
                 .distinctUntilChanged()
-                .collect { enabled ->
+                .collect { (enabled, isCompact) ->
                     coloredNotifIconsEnabled = enabled
+                    squareNotifIcons = isCompact
                     withContext(mainCoroutineContext) {
                         for (entry in notifCollection.allNotifs) {
                             entry.icons.statusBarIcon?.let { sbIcon ->
@@ -457,7 +460,8 @@ constructor(
         val targetUser =
             if (entry.sbn.user.identifier < 0) UserHandle.SYSTEM else entry.sbn.user
         val userId = targetUser.identifier
-        val cacheKey = "$userId:$pkg"
+        val isSquare = squareNotifIcons
+        val cacheKey = "$userId:$pkg:$isSquare"
         val cached = coloredAppIconCache.get(cacheKey)
         if (cached != null) {
             sbIcon.setColoredAppIcon(cached)
@@ -466,7 +470,9 @@ constructor(
         val loaded =
             try {
                 val userContext = shadeContext.createContextAsUser(targetUser, 0)
-                userContext.packageManager.getApplicationIcon(pkg)
+                userContext.packageManager.getApplicationIcon(pkg).let {
+                    if (isSquare) SquareAppIcon.of(it, shadeContext.resources) else it
+                }
             } catch (_: PackageManager.NameNotFoundException) {
                 null
             } catch (_: RuntimeException) {

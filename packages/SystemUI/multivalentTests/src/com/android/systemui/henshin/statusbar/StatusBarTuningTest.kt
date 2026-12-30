@@ -133,4 +133,24 @@ class StatusBarTuningTest {
         assertTrue(StatusBarTuning.shouldUseAppIconForPackage("com.whatsapp"))
         assertTrue(StatusBarTuning.shouldUseAppIconForPackage("org.telegram.messenger"))
     }
+
+    @Test
+    fun compactNotificationIconsAreCloserAndDoNotTouch() {
+        val density = 2.75f
+        val slot = 60
+        val normal = StatusBarTuning(compactNotifIcons = false)
+        val compact = StatusBarTuning(compactNotifIcons = true)
+        assertEquals(0, normal.notifIconSpacingPx(slot, density))
+        assertEquals(0, normal.notifIconShiftPx(slot))
+
+        val pitch = slot + compact.notifIconSpacingPx(slot, density)
+        val icon = 15 * density * StatusBarTuning.COMPACT_SCALE
+        assertTrue(pitch < slot * .75f)
+        assertTrue(pitch > icon)
+        // The tightest spacing that can be set still keeps them apart.
+        val tight = compact.copy(notifIconSpacingDp = -2).notifIconSpacingPx(slot, density)
+        assertTrue(slot + tight > icon)
+        // The first icon does not leave its container.
+        assertTrue(compact.notifIconShiftPx(slot) <= (slot - icon) / 2)
+    }
 }
