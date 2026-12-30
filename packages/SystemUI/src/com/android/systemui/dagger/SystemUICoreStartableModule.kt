@@ -35,6 +35,7 @@ import com.android.systemui.dreams.homecontrols.system.HomeControlsDreamStartabl
 import com.android.systemui.globalactions.GlobalActionsComponent
 import com.android.systemui.haptics.msdl.MSDLCoreStartable
 import com.android.systemui.henshin.magicbar.MagicBarStartable
+import com.android.systemui.henshin.wallpaper.WallpaperDimStartable
 import com.android.systemui.keyboard.KeyboardUI
 import com.android.systemui.keyboard.PhysicalKeyboardCoreStartable
 import com.android.systemui.keyevent.SysUIKeyGestureEventInitializer
@@ -335,4 +336,10 @@ abstract class SystemUICoreStartableModule {
     @IntoMap
     @ClassKey(MagicBarStartable::class)
     abstract fun bindMagicBarStartable(impl: MagicBarStartable): CoreStartable
+
+    /** Dims the wallpaper in dark mode. */
+    @Binds
+    @IntoMap
+    @ClassKey(WallpaperDimStartable::class)
+    abstract fun bindWallpaperDimStartable(impl: WallpaperDimStartable): CoreStartable
 }
