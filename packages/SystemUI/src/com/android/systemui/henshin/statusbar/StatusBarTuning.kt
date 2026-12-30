@@ -29,6 +29,8 @@ data class StatusBarTuning(
     val unifiedClusterMode: UnifiedClusterMode = UnifiedClusterMode.Off,
     /** Height of the unified cluster, in dp. The row of the status bar may hold less. */
     val clusterSizeDp: Int = DEFAULT_CLUSTER_SIZE_DP,
+    /** How the refresh rate is written, or null while it is not shown. */
+    val refreshRateStyle: RefreshRateStyle? = null,
 ) {
     fun clamped(): StatusBarTuning =
         copy(

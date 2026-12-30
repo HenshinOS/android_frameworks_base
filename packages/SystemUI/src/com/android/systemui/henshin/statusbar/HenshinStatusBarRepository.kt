@@ -74,6 +74,14 @@ constructor(@Application scope: CoroutineScope, settings: SecureSettingsReposito
             StatusBarTuning.DEFAULT_CLUSTER_SIZE_DP,
         )
 
+    private val refreshRateStyleFlow: Flow<RefreshRateStyle?> =
+        combine(
+            settings.intSetting(RefreshRateStyle.KEY_ENABLED, 0),
+            settings.intSetting(RefreshRateStyle.KEY_STYLE, RefreshRateStyle.Classic.value),
+        ) { enabled, style ->
+            if (enabled != 0) RefreshRateStyle.from(style) else null
+        }
+
     /** Combined live tuning settings, published eagerly to [HenshinStatusBarTuningState]. */
     val tuning: StateFlow<StatusBarTuning> =
         combine(
@@ -93,7 +101,8 @@ constructor(@Application scope: CoroutineScope, settings: SecureSettingsReposito
                 },
                 unifiedClusterFlow,
                 clusterSizeFlow,
-            ) { first, second, clusterMode, clusterSize ->
+                refreshRateStyleFlow,
+            ) { first, second, clusterMode, clusterSize, refreshRateStyle ->
                 StatusBarTuning(
                         coloredNotifIcons = first.a,
                         dualStatusBar = first.b,
@@ -105,6 +114,7 @@ constructor(@Application scope: CoroutineScope, settings: SecureSettingsReposito
                         notifIconSpacingDp = second.d,
                         unifiedClusterMode = clusterMode,
                         clusterSizeDp = clusterSize,
+                        refreshRateStyle = refreshRateStyle,
                     )
                     .clamped()
             }
