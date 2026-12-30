@@ -32,9 +32,11 @@ import com.android.systemui.shade.shared.model.ShadeMode
 import com.android.systemui.statusbar.notification.domain.interactor.ActiveNotificationsInteractor
 import com.android.systemui.statusbar.notification.domain.interactor.HeadsUpNotificationInteractor
 import com.android.systemui.unfold.domain.interactor.UnfoldTransitionInteractor
+import com.henshin.lockscreen.HenshinClocks
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 
 class LockscreenUpperRegionViewModel
@@ -57,6 +59,18 @@ constructor(
     }
 
     val isDozing: Boolean by keyguardInteractor.isDozing.hydratedStateOf()
+
+    /** The clocks of HenshinOS are alone on the dark screen, with only small icons below them. */
+    val isAloneInAod: Boolean by
+        combine(
+                keyguardInteractor.isDozing,
+                keyguardInteractor.isAodAvailable,
+                clockInteractor.currentClock,
+                headsUpNotificationInteractor.isHeadsUpOrAnimatingAway,
+            ) { isDozing, isAodAvailable, clock, isHeadsUp ->
+                isDozing && isAodAvailable && !isHeadsUp && HenshinClocks.has(clock?.config?.id)
+            }
+            .hydratedStateOf(initialValue = false)
 
     val isMediaVisible: Boolean
         get() = keyguardMediaViewModel.isMediaVisible

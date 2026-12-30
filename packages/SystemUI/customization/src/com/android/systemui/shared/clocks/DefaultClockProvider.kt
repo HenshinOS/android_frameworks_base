@@ -36,6 +36,7 @@ import com.android.systemui.plugins.keyguard.ui.clocks.ClockSettings
 import com.android.systemui.shared.clocks.controller.FlexClockController
 import com.android.systemui.shared.clocks.controller.FlexClockController.Companion.buildPresetGroup
 import com.android.systemui.shared.clocks.controller.FlexClockController.Companion.getDefaultAxes
+import com.henshin.lockscreen.HenshinClocks
 
 private val TAG = DefaultClockProvider::class.simpleName
 const val DEFAULT_CLOCK_ID = "DEFAULT"
@@ -57,16 +58,23 @@ constructor(
     }
 
     override fun getClocks(): List<ClockMetadata> {
-        return listOf(
-            ClockMetadata(DEFAULT_CLOCK_ID),
-            ClockMetadata(FLEX_CLOCK_ID, isDeprecated = true, replacementTarget = DEFAULT_CLOCK_ID),
-        )
+        return HenshinClocks.all() +
+            listOf(
+                ClockMetadata(DEFAULT_CLOCK_ID),
+                ClockMetadata(
+                    FLEX_CLOCK_ID,
+                    isDeprecated = true,
+                    replacementTarget = DEFAULT_CLOCK_ID,
+                ),
+            )
     }
 
     override fun createClock(ctx: Context, settings: ClockSettings): ClockController {
         if (getClocks().all { it.clockId != settings.clockId }) {
             throw IllegalArgumentException("${settings.clockId} is unsupported by $TAG")
         }
+
+        if (HenshinClocks.has(settings.clockId)) return HenshinClocks.create(ctx, settings)
 
         val buffers = messageBuffers ?: ClockMessageBuffers(ClockLogger.DEFAULT_MESSAGE_BUFFER)
         val fontAxes = getDefaultAxes(settings).merge(settings.axes)
@@ -95,6 +103,10 @@ constructor(
     override fun getClockPickerConfig(settings: ClockSettings): ClockPickerConfig {
         if (getClocks().all { it.clockId != settings.clockId }) {
             throw IllegalArgumentException("${settings.clockId} is unsupported by $TAG")
+        }
+
+        if (HenshinClocks.has(settings.clockId)) {
+            return HenshinClocks.pickerConfig(resources, settings)
         }
 
         val fontAxes = getDefaultAxes(settings).merge(settings.axes)

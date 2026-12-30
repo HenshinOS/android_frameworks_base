@@ -209,6 +209,7 @@ constructor(
                 logDecision("NarrowLayout: ClockSize") {
                     viewModel.evaluateClockSize {
                         when {
+                            viewModel.isAloneInAod -> Decision(ClockSize.LARGE, "isAloneInAod")
                             viewModel.isNotificationStackActive ->
                                 Decision(ClockSize.SMALL, "isNotificationStackActive")
                             viewModel.isMediaVisible -> Decision(ClockSize.SMALL, "isMediaVisible")

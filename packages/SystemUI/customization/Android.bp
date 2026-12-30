@@ -31,6 +31,7 @@ android_library {
         "src/**/*.kt",
     ],
     static_libs: [
+        "HenshinLockscreenLib",
         "PlatformAnimationLib",
         "PluginCoreLib",
         "SystemUIClocks-CommonLib",

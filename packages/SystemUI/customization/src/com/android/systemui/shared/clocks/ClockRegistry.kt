@@ -41,6 +41,7 @@ import com.android.systemui.plugins.keyguard.ui.clocks.ClockProvider
 import com.android.systemui.plugins.keyguard.ui.clocks.ClockProviderPlugin
 import com.android.systemui.plugins.keyguard.ui.clocks.ClockSettings
 import com.android.systemui.util.ThreadAssert
+import com.henshin.lockscreen.HenshinClocks
 import java.io.PrintWriter
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
@@ -92,7 +93,7 @@ open class ClockRegistry(
     val bgDispatcher: CoroutineDispatcher,
     val handleAllUsers: Boolean,
     defaultClockProvider: ClockProvider,
-    private val fallbackClockId: ClockId = DEFAULT_CLOCK_ID,
+    private val fallbackClockId: ClockId = HenshinClocks.DEFAULT_ID,
     val clockBuffers: ClockMessageBuffers? = null,
     val keepAllLoaded: Boolean,
     subTag: String,
