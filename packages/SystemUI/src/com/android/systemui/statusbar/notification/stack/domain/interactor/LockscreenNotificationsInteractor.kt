@@ -20,6 +20,7 @@ import com.android.compose.animation.scene.ObservableTransitionState.Idle
 import com.android.compose.animation.scene.ObservableTransitionState.Transition
 import com.android.compose.animation.scene.SceneKey
 import com.android.systemui.dagger.SysUISingleton
+import com.android.systemui.henshin.magicbar.MagicBarHub
 import com.android.systemui.scene.domain.interactor.SceneInteractor
 import com.android.systemui.scene.shared.model.Overlays
 import com.android.systemui.scene.shared.model.Scenes
@@ -30,6 +31,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 
 /**
  * Data class representing a configuration for displaying Notifications on the Lockscreen.
@@ -98,7 +100,13 @@ constructor(
         return combine(
                 isStackConstrained,
                 notificationStackAppearanceInteractor.constrainedAvailableSpace,
-                sharedNotificationContainerInteractor.useExtraShelfSpace,
+                // The shelf can go over the lock icon, but not over the Now Bar that is above it.
+                combine(
+                    sharedNotificationContainerInteractor.useExtraShelfSpace,
+                    MagicBarHub.uiState.map { it.showNowBarLockscreen }.distinctUntilChanged(),
+                ) { useExtraShelfSpace, hasNowBar ->
+                    useExtraShelfSpace && !hasNowBar
+                },
                 sharedNotificationContainerInteractor.notificationStackChanged,
             ) { showLimited, availableHeight, useExtraShelfSpace, _ ->
                 if (showLimited) {

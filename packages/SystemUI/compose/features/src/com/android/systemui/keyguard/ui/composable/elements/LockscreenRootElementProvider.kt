@@ -31,6 +31,7 @@ import com.android.compose.animation.scene.ContentScope
 import com.android.compose.animation.scene.ElementContentScope
 import com.android.compose.modifiers.thenIf
 import com.android.systemui.dagger.SysUISingleton
+import com.android.systemui.henshin.magicbar.NowBarLockscreenSpace
 import com.android.systemui.keyguard.ui.composable.LockscreenTouchHandling
 import com.android.systemui.keyguard.ui.composable.modifier.burnInAware
 import com.android.systemui.keyguard.ui.composable.trackBurnInParameters
@@ -246,6 +247,13 @@ private fun LockscreenScope<ContentScope>.LockscreenSceneLayout(
         } else {
             lowerRegionMaxHeight -= ambientIndicationPlaceable.measuredHeight
         }
+
+        // The notifications end above the Now Bar.
+        upperRegionMaxHeight =
+            min(
+                upperRegionMaxHeight,
+                NowBarLockscreenSpace.topPx - statusBarPlaceable.measuredHeight,
+            )
 
         val upperRegionPlaceable =
             upperRegionMeasurable.measure(

@@ -29,6 +29,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.unit.dp
 import com.android.systemui.henshin.magicbar.NowBarLockscreenPill
+import com.android.systemui.henshin.magicbar.nowBarLockscreenBounds
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -184,7 +185,7 @@ class LockscreenContent(
                     .padding(bottom = 148.dp),
             contentAlignment = Alignment.BottomCenter,
         ) {
-            NowBarLockscreenPill(isDark = true)
+            NowBarLockscreenPill(isDark = true, modifier = Modifier.nowBarLockscreenBounds())
         }
     }
 
