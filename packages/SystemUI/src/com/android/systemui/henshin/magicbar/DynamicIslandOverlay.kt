@@ -38,6 +38,7 @@ import androidx.savedstate.SavedStateRegistry
 import androidx.savedstate.SavedStateRegistryController
 import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
+import com.android.compose.theme.PlatformTheme
 
 /** Lightweight Lifecycle/SavedState/ViewModel host for standalone WindowManager ComposeViews. */
 private class OverlayOwner : LifecycleOwner, SavedStateRegistryOwner, ViewModelStoreOwner {
@@ -147,14 +148,16 @@ class DynamicIslandOverlay(private val context: Context) {
                     val assets by MagicBarHub.assets.collectAsState()
                     val (geo, screenW) =
                         remember(state.isLandscape, state.settings.mode) { computeCutoutGeometry() }
-                    MagicBarOverlayContent(
-                        state = state,
-                        assets = assets,
-                        geo = geo,
-                        screenWidthPx = screenW,
-                        onIslandBounds = touchRectPrimary::set,
-                        onBubbleBounds = touchRectSplit::set,
-                    )
+                    PlatformTheme {
+                        MagicBarOverlayContent(
+                            state = state,
+                            assets = assets,
+                            geo = geo,
+                            screenWidthPx = screenW,
+                            onIslandBounds = touchRectPrimary::set,
+                            onBubbleBounds = touchRectSplit::set,
+                        )
+                    }
                 }
             }
         val lp =

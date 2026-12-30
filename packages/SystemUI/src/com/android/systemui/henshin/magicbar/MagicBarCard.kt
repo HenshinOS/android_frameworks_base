@@ -35,6 +35,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -70,7 +71,6 @@ import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.setProgress
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -104,7 +104,7 @@ internal fun MagicText(
         text = text,
         modifier = modifier,
         style =
-            TextStyle(
+            MaterialTheme.typography.labelLarge.copy(
                 color = color,
                 fontSize = size,
                 fontWeight = weight,
@@ -118,6 +118,8 @@ internal fun MagicText(
 /** A button that gives in under the finger. */
 internal fun Modifier.magicButton(label: String, onClick: () -> Unit): Modifier = composed {
     val source = remember { MutableInteractionSource() }
+                lineHeight = TextUnit.Unspecified,
+                letterSpacing = TextUnit.Unspecified,
     val isPressed by source.collectIsPressedAsState()
     val haptics = LocalHapticFeedback.current
     val scale by
