@@ -163,7 +163,7 @@ fun NowBarStatusBarChip(
                 ),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.widthIn(max = maxChipText),
+            modifier = Modifier.weight(1f, fill = false).widthIn(max = maxChipText),
         )
         if (item.category == MagicBarCategory.Media && item.isPlaying) {
             MagicWaveform(

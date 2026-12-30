@@ -568,7 +568,10 @@ private fun addStartSideComposable(
                         statusBarViewModel.areaDark.isDarkTheme(statusBarBoundsViewModel.clockBounds)
                     NowBarStatusBarChip(
                         isDark = isDarkChip,
-                        modifier = Modifier.padding(start = 6.dp, end = 4.dp),
+                        // A long title ends before the camera.
+                        modifier =
+                            Modifier.widthIn(max = chipsMaxWidth)
+                                .padding(start = 6.dp, end = 4.dp),
                     )
                 }
 
