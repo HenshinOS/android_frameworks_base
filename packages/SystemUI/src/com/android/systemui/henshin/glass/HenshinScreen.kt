@@ -34,6 +34,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.android.systemui.henshin.controls.GlassStyle
 import com.kyant.backdrop.Backdrop
 import kotlinx.coroutines.delay
@@ -74,6 +75,9 @@ class HenshinScreen : Backdrop {
     }
 }
 
+/** How often the lock screen looks for the wallpaper while the screen turns on. */
+private const val LOCKSCREEN_TRIES = 20
+
 /** The screen behind this window, or null where no glass is wanted. */
 @Composable
 fun rememberHenshinScreen(
@@ -81,8 +85,10 @@ fun rememberHenshinScreen(
     isWanted: Boolean,
     blur: Dp,
     style: GlassStyle = GlassStyle.Liquid,
-    /** There is no picture of a screen which is not on yet. */
-    tries: Int = 1,
+    /** The lock screen has only the wallpaper behind it, and shows while the screen turns on. */
+    isLockscreen: Boolean = false,
+    /** Whether the glass is darkened or lit for text on it. */
+    isForText: Boolean = true,
 ): HenshinScreen? {
     if (!isWanted) return null
     val view = LocalView.current
@@ -91,9 +97,13 @@ fun rememberHenshinScreen(
     val isNight = isSystemInDarkTheme()
     val radius = with(LocalDensity.current) { blur.toPx() }
     val screen = remember { HenshinScreen() }
-    LaunchedEffect(view, isLying, isNight, radius, style) {
+    val tries = if (isLockscreen) LOCKSCREEN_TRIES else 1
+    // The wallpaper may be another one each time the screen turns on.
+    val wake by capture.wake.collectAsStateWithLifecycle()
+    LaunchedEffect(view, isLying, isNight, radius, style, if (isLockscreen) wake else 0) {
+        if (isLockscreen && wake == null) return@LaunchedEffect
         // The apps need a moment until they have turned or changed their colors.
-        if (screen.picture != null) delay(600)
+        if (screen.picture != null && !isLockscreen) delay(600)
         var picture: Bitmap? = null
         for (attempt in 1..tries) {
             val window = view.viewRootImpl?.surfaceControl?.takeIf { it.isValid }
@@ -102,8 +112,8 @@ fun rememberHenshinScreen(
                     capture.take(
                         view.display.displayId,
                         it,
-                        frost(radius, isNight, style),
-                        isWhole = tries > 1,
+                        frost(radius, isNight, style, isForText),
+                        isWhole = isLockscreen,
                     )
                 }
             if (picture != null) break
@@ -117,10 +127,18 @@ fun rememberHenshinScreen(
 }
 
 /** Blur, more color, and as much shade or light as the text on the glass needs. */
-private fun frost(radius: Float, isNight: Boolean, style: GlassStyle): RenderEffect {
+private fun frost(
+    radius: Float,
+    isNight: Boolean,
+    style: GlassStyle,
+    isForText: Boolean,
+): RenderEffect {
     val size = radius * HenshinScreenCapture.SCALE
     val blur = RenderEffect.createBlurEffect(size, size, Shader.TileMode.CLAMP)
     val colors = ColorMatrix().apply { setSaturation(style.saturation) }
+    if (!isForText) {
+        return RenderEffect.createColorFilterEffect(ColorMatrixColorFilter(colors), blur)
+    }
     val gain = (if (isNight) .48f else .5f) * style.contrast
     val lift = (if (isNight) 20f else 124f) + style.brightness * 255f + 128f * (1f - style.contrast)
     colors.postConcat(

@@ -138,7 +138,6 @@ import kotlinx.coroutines.launch
 internal val GAP = 16.dp
 /** How much the glass on the lock screen blurs, so that nothing disturbs the text on it. */
 private val LOCKSCREEN_FROST = 24.dp
-private const val LOCKSCREEN_TRIES = 20
 /** From the edge of the screen to the blocks, of which four are as wide as high this way. */
 val HENSHIN_SIDE = 32.dp
 /** Between a button and its name. */
@@ -165,7 +164,7 @@ fun rememberPanelGlass(
             isWanted = isHenshin && !isSolid && isOpen,
             maxOf(HenshinGlass.frost(intensity), if (isLockscreen) LOCKSCREEN_FROST else 0.dp),
             style,
-            tries = if (isLockscreen) LOCKSCREEN_TRIES else 1,
+            isLockscreen = isLockscreen,
         )
     return remember(intensity, isNight, isBlurred, screen, isSolid, style) {
         val corner = HenshinGlass.corner(style.corner)

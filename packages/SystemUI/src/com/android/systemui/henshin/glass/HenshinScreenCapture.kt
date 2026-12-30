@@ -18,10 +18,17 @@ import android.view.SurfaceControl
 import android.window.ScreenCaptureInternal
 import android.window.ScreenCaptureInternal.CaptureArgs
 import com.android.systemui.dagger.SysUISingleton
+import com.android.systemui.dagger.qualifiers.Application
 import com.android.systemui.dagger.qualifiers.Background
+import com.android.systemui.power.domain.interactor.PowerInteractor
 import javax.inject.Inject
 import kotlin.coroutines.resume
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 
@@ -31,8 +38,22 @@ class HenshinScreenCapture
 @Inject
 constructor(
     private val windowManager: IWindowManager,
+    powerInteractor: PowerInteractor,
+    @Application scope: CoroutineScope,
     @Background private val background: CoroutineDispatcher,
 ) {
+    private var wakes = 0
+
+    /**
+     * Another number each time the phone wakes up, and null while it sleeps. Until it wakes, there
+     * is nothing behind the lock screen, or still the app that was open. The windows of a phone
+     * that sleeps do not notice that it did, so that it is awake would not be enough to know.
+     */
+    val wake: StateFlow<Int?> =
+        powerInteractor.isAwake
+            .map { isAwake -> if (isAwake) ++wakes else null }
+            .stateIn(scope, SharingStarted.Eagerly, 0)
+
     /**
      * The screen without [window] and with [effect], or null when that fails or when an app does
      * not allow pictures of it. While the screen turns on, there may be nothing behind [window] yet.

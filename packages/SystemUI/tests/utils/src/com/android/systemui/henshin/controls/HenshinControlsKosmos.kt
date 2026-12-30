@@ -14,6 +14,7 @@ import com.android.systemui.media.mediaOutputDialogManager
 import com.android.systemui.media.remedia.ui.viewmodel.factory.mediaViewModelFactory
 import com.android.systemui.plugins.activityStarter
 import com.android.systemui.plugins.volumeDialogController
+import com.android.systemui.power.domain.interactor.powerInteractor
 import com.android.systemui.qs.panels.ui.viewmodel.editModeViewModel
 import com.android.systemui.qs.pipeline.domain.interactor.currentTilesInteractor
 import com.android.systemui.qs.tiles.dialog.InternetDetailsHolder
@@ -34,7 +35,12 @@ val Kosmos.henshinControlsRepository by
             fakeSecureSettingsRepository,
             fakeUserFileManager,
             userRepository,
-            HenshinScreenCapture(mock(), testDispatcher),
+            HenshinScreenCapture(
+                mock(),
+                powerInteractor,
+                applicationCoroutineScope,
+                testDispatcher,
+            ),
         )
     }
 
