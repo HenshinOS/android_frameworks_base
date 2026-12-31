@@ -337,6 +337,14 @@ public class Transitions implements RemoteCallable<Transitions>,
     private final MixpatchLegacyPlanner mMixpatchLegacyPlanner = new MixpatchLegacyPlanner(null);
     final MixpatchLegacyPrePlanner mMixpatchLegacyPrePlanner = new MixpatchLegacyPrePlanner();
     private final ArrayList<MixpatchAnimationWrapper> mMixpatchAnimations = new ArrayList<>();
+
+    /** For how long the end of a transition waits at most for the screen. */
+    private static final long LATE_FINISH_TIMEOUT_MS = 100;
+
+    /** The end of a transition that core is not told about yet. */
+    @Nullable
+    private Runnable mLateFinish;
+
     private final WindowContainerToken mSleepOrKeyguardProxy =
             WindowContainerToken.createProxy("LegacySleepOrKG");
 
@@ -1239,6 +1247,49 @@ public class Transitions implements RemoteCallable<Transitions>,
         Log.wtf(TAG, "Couldn't find mixpatch animation for " + transition);
     }
 
+    /**
+     * When a gesture takes a window that is still moving, the end of the one transition and the
+     * start of the other belong together. In between the window would be at its final place, which
+     * can be seen for a frame.
+     *
+     * Core removes the surfaces of a transition as soon as it is told that it is finished, so that
+     * has to wait until both are on the screen.
+     */
+    private boolean finishWithNextStart(@NonNull Track track, @NonNull ActiveTransition active,
+            @Nullable SurfaceControl.Transaction finish, @Nullable WindowContainerTransaction wct) {
+        if (finish == null || track.mReadyTransitions.isEmpty() || !mMixpatchAnimations.isEmpty()
+                || (wct != null && !wct.isEmpty())
+                || (active.mMerged != null && !active.mMerged.isEmpty())) {
+            return false;
+        }
+        final ActiveTransition next = track.mReadyTransitions.get(0);
+        if (next.mAborted || next.mStartT == null || next.mStartT == finish
+                || next.mInfo.getType() != TRANSIT_START_RECENTS_TRANSITION) {
+            return false;
+        }
+        finish.merge(next.mStartT);
+        next.mStartT = finish;
+
+        final Runnable finishCore = () -> {
+            releaseSurfaces(active.mInfo);
+            mOrganizer.finishTransition(active.mToken, null /* wct */);
+        };
+        mLateFinish = finishCore;
+        final Runnable finishIfPending = () -> {
+            if (mLateFinish == finishCore) runLateFinish();
+        };
+        finish.addTransactionCommittedListener(mMainExecutor, finishIfPending::run);
+        mMainExecutor.executeDelayed(finishIfPending, LATE_FINISH_TIMEOUT_MS);
+        return true;
+    }
+
+    /** Tells core about the end of a transition that waits for the screen. */
+    private void runLateFinish() {
+        final Runnable finish = mLateFinish;
+        mLateFinish = null;
+        if (finish != null) finish.run();
+    }
+
     private void onFinish(IBinder token, @Nullable WindowContainerTransaction wct) {
         mMainExecutor.assertCurrentThread();
 
@@ -1262,6 +1313,8 @@ public class Transitions implements RemoteCallable<Transitions>,
             return;
         }
         track.mActiveTransition = null;
+        // Core has to hear of the ends in their order
+        runLateFinish();
 
         for (int i = 0; i < mObservers.size(); ++i) {
             mObservers.get(i).onTransitionFinished(active.mToken, active.mAborted);
@@ -1296,7 +1349,9 @@ public class Transitions implements RemoteCallable<Transitions>,
                 }
             }
         }
-        if (mMixpatchAnimations.isEmpty()) {
+        if (finishWithNextStart(track, active, fullFinish, wct)) {
+            // Core is told once the start of the next one is on the screen
+        } else if (mMixpatchAnimations.isEmpty()) {
             if (fullFinish != null) {
                 fullFinish.apply();
             }

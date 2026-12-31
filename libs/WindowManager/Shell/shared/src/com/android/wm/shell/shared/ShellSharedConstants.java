@@ -24,6 +24,14 @@ public class ShellSharedConstants {
             "extra_shell_can_hand_off_animation";
 
     /**
+     * An option of a recents transition. The caller applies the start transaction by itself, and
+     * gets it in the extras of {@code onAnimationStart} under {@link #KEY_EXTRA_START_TRANSACTION}.
+     */
+    public static final String KEY_OPTION_APPLIES_START_TRANSACTION =
+            "henshin_applies_start_transaction";
+    public static final String KEY_EXTRA_START_TRANSACTION = "henshin_start_transaction";
+
+    /**
      * Defines the max screen width or height in dp for a device to be considered a small tablet.
      *
      * @see android.view.WindowManager#LARGE_SCREEN_SMALLEST_SCREEN_WIDTH_DP

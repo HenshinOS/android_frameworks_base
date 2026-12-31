@@ -37,6 +37,8 @@ import static com.android.wm.shell.recents.RecentsTransitionStateListener.TRANSI
 import static com.android.wm.shell.recents.RecentsTransitionStateListener.TRANSITION_STATE_NOT_RUNNING;
 import static com.android.wm.shell.recents.RecentsTransitionStateListener.TRANSITION_STATE_REQUESTED;
 import static com.android.wm.shell.shared.ShellSharedConstants.KEY_EXTRA_SHELL_CAN_HAND_OFF_ANIMATION;
+import static com.android.wm.shell.shared.ShellSharedConstants.KEY_EXTRA_START_TRANSACTION;
+import static com.android.wm.shell.shared.ShellSharedConstants.KEY_OPTION_APPLIES_START_TRANSACTION;
 import static com.android.wm.shell.shared.split.SplitBounds.KEY_EXTRA_SPLIT_BOUNDS;
 import static com.android.wm.shell.transition.Transitions.TRANSIT_END_RECENTS_TRANSITION;
 import static com.android.wm.shell.transition.Transitions.TRANSIT_PIP_BOUNDS_CHANGE;
@@ -293,6 +295,11 @@ public class RecentsTransitionHandler implements Transitions.TransitionHandler,
         final RecentsController controller = new RecentsController(listener, displayId);
         if (transition != null) {
             controller.setTransition(transition);
+            // A listener in this process would share the transaction instead of getting a copy
+            controller.mListenerAppliesStart =
+                    options.getBoolean(KEY_OPTION_APPLIES_START_TRANSACTION, false)
+                            && listener.asBinder().queryLocalInterface(
+                                    IRecentsAnimationRunner.DESCRIPTOR) == null;
             mControllers.add(controller);
         } else {
             controller.cancel("startRecentsTransition");
@@ -412,6 +419,8 @@ public class RecentsTransitionHandler implements Transitions.TransitionHandler,
         private final int mDisplayId;
 
         private IRecentsAnimationRunner mListener;
+        /** Whether the listener applies the start transaction, together with changes of its own. */
+        private boolean mListenerAppliesStart;
         private IBinder.DeathRecipient mDeathHandler;
         private Transitions.TransitionFinishCallback mFinishCB = null;
         private SurfaceControl.Transaction mFinishTransaction = null;
@@ -981,11 +990,19 @@ public class RecentsTransitionHandler implements Transitions.TransitionHandler,
             }
             ProtoLog.v(ShellProtoLogGroup.WM_SHELL_RECENTS_TRANSITION,
                     "Applying transaction=%d", t.getId());
-            t.apply();
+            final boolean listenerAppliesStart = mListenerAppliesStart;
+            if (!listenerAppliesStart) {
+                t.apply();
+            }
 
             mTakeoverHandler = mTransitions.getHandlerForTakeover(mTransition, info);
 
-            Bundle b = new Bundle(2 /*capacity*/);
+            Bundle b = new Bundle(3 /*capacity*/);
+            if (listenerAppliesStart) {
+                // The window goes on from where the listener has it, so it must not be seen at the
+                // place that it has in this transaction
+                b.putParcelable(KEY_EXTRA_START_TRANSACTION, t);
+            }
             b.putParcelable(KEY_EXTRA_SPLIT_BOUNDS,
                     mRecentTasksController.getSplitBoundsForTaskId(closingSplitTaskId));
             b.putBoolean(KEY_EXTRA_SHELL_CAN_HAND_OFF_ANIMATION, mTakeoverHandler != null);
@@ -997,12 +1014,18 @@ public class RecentsTransitionHandler implements Transitions.TransitionHandler,
                         apps.toArray(new RemoteAnimationTarget[apps.size()]),
                         wallpapers.toArray(new RemoteAnimationTarget[wallpapers.size()]),
                         new Rect(), b, info);
+                if (listenerAppliesStart) {
+                    t.clear();
+                }
                 for (int i = 0; i < mStateListeners.size(); i++) {
                     mStateListeners.get(i).onTransitionStateChanged(TRANSITION_STATE_ANIMATING,
                             mDisplayId);
                 }
             } catch (RemoteException e) {
                 Slog.e(TAG, "Error starting recents animation", e);
+                if (listenerAppliesStart) {
+                    t.apply();
+                }
                 cancel("onAnimationStart() failed");
             }
             return true;
