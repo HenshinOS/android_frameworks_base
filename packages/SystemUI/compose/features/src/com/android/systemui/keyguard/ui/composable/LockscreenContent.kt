@@ -39,6 +39,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.viewinterop.AndroidView
 import com.android.compose.animation.scene.ContentScope
 import com.android.compose.animation.scene.content.state.TransitionState
 import com.android.internal.jank.Cuj
@@ -57,6 +58,7 @@ import com.android.systemui.keyguard.ui.viewmodel.ViewStateAccessor
 import com.android.systemui.lifecycle.rememberViewModel
 import com.android.systemui.plugins.keyguard.ui.composable.elements.LockscreenElementContext
 import com.android.systemui.plugins.keyguard.ui.composable.elements.LockscreenElementKeys
+import com.henshin.lockscreen.ClockOutline
 import kotlin.math.min
 import kotlinx.coroutines.flow.first
 import platform.test.motion.compose.values.MotionTestValueKey
@@ -157,6 +159,11 @@ class LockscreenContent(
         LockscreenBehindScrim(
             lockscreenBehindScrimViewModel,
             Modifier.element(LockscreenElementKeys.BehindScrim),
+        )
+        // The light on the edges of the wallpaper that the dark screen keeps.
+        AndroidView(
+            factory = ::ClockOutline,
+            modifier = Modifier.fillMaxSize().graphicsLayer { alpha = viewModel.alpha },
         )
         with(lockscreenElements) {
             LockscreenElement(

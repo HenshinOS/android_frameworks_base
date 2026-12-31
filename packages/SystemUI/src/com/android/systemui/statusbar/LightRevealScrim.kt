@@ -19,6 +19,7 @@ import android.view.animation.PathInterpolator
 import com.android.app.animation.Interpolators
 import com.android.app.tracing.coroutines.TrackTracer
 import com.android.keyguard.logging.ScrimLogger
+import com.android.systemui.henshin.lock.HenshinWakeLight
 import com.android.systemui.shade.TouchLogger
 import com.android.systemui.statusbar.LightRevealEffect.Companion.getPercentPastThreshold
 import com.android.systemui.util.getColorWithAlpha
@@ -315,6 +316,7 @@ constructor(
     var revealAmount: Float = 1f
         set(value) {
             if (field != value) {
+                isWaking = value > field
                 field = value
                 if (value <= 0.0f || value >= 1.0f) {
                     scrimLogger?.d(TAG, "revealAmount", "$value on $logString")
@@ -478,7 +480,19 @@ constructor(
         revealGradientCenter.y = top + (revealGradientHeight / 2f)
     }
 
+    /** Whether more is revealed than before, so that the light only comes with the screen. */
+    private var isWaking = false
+    private val wakeLight by lazy { HenshinWakeLight(getContext()) }
+
     override fun onDraw(canvas: Canvas) {
+        drawScrim(canvas)
+        val effect = revealEffect
+        if (isWaking && effect is PowerButtonReveal && revealAmount > 0f && revealAmount < 1f) {
+            wakeLight.draw(canvas, width, height, effect.powerButtonY, revealAmount)
+        }
+    }
+
+    private fun drawScrim(canvas: Canvas) {
         if (revealGradientWidth <= 0 || revealGradientHeight <= 0 || revealAmount == 0f) {
             if (revealAmount < 1f) {
                 canvas.drawColor(revealGradientEndColor)

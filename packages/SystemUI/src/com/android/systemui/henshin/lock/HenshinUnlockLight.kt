@@ -42,7 +42,7 @@ fun HenshinUnlockLight(
         finish()
     }
     if (!isShown) return
-    val shader = remember { RuntimeShader(LIGHT) }
+    val shader = remember { RuntimeShader(HENSHIN_LIGHT) }
     val paint = remember { Paint() }
     Canvas(modifier) {
         val farthest =
@@ -67,7 +67,8 @@ fun HenshinUnlockLight(
 
 private const val DURATION = 760
 
-private const val LIGHT =
+/** Also for [HenshinWakeLight]. */
+internal const val HENSHIN_LIGHT =
     """
 uniform float2 origin;
 uniform float dp;
