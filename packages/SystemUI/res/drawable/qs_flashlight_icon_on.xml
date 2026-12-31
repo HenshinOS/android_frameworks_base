@@ -15,19 +15,49 @@
     limitations under the License.
 -->
 <animated-vector xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:aapt="http://schemas.android.com/aapt"
-    android:drawable="@drawable/vd_flashlight">
-    <target android:name="body">
+    xmlns:aapt="http://schemas.android.com/aapt">
+    <aapt:attr name="android:drawable">
+        <vector
+            android:width="24dp"
+            android:height="24dp"
+            android:viewportWidth="24"
+            android:viewportHeight="24">
+            <group
+                android:name="all"
+                android:pivotX="12"
+                android:pivotY="12">
+                <group
+                    android:name="beam"
+                    android:pivotX="12"
+                    android:pivotY="13">
+                    <path
+                        android:fillColor="#FFFFFFFF"
+                        android:fillAlpha="0.4"
+                        android:pathData="M7 9L4.5 1.5h15L17 9z" />
+                </group>
+                <path
+                    android:fillColor="#FFFFFFFF"
+                    android:pathData="M7 9h10l-2 4v7.5a2 2 0 0 1-2 2h-2a2 2 0 0 1-2-2V13z" />
+            </group>
+        </vector>
+    </aapt:attr>
+    <target android:name="beam">
         <aapt:attr name="android:animation">
-            <set>
+            <set android:ordering="together">
                 <objectAnimator
-                    android:duration="500"
+                    android:duration="400"
                     android:interpolator="@anim/overshoot"
-                    android:propertyName="pathData"
+                    android:propertyName="scaleX"
                     android:startOffset="0"
-                    android:valueTo="@string/path_flashlight_on"
-                    android:valueFrom="@string/path_flashlight_off"
-                    android:valueType="pathType" />
+                    android:valueFrom="0.2"
+                    android:valueTo="1" />
+                <objectAnimator
+                    android:duration="400"
+                    android:interpolator="@anim/overshoot"
+                    android:propertyName="scaleY"
+                    android:startOffset="0"
+                    android:valueFrom="0.2"
+                    android:valueTo="1" />
             </set>
         </aapt:attr>
     </target>

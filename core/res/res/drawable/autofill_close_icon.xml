@@ -13,17 +13,15 @@
      See the License for the specific language governing permissions and
      limitations under the License.
 -->
-
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="32dp"
     android:height="32dp"
-    android:viewportWidth="32"
-    android:viewportHeight="32">
-    <group>
-        <clip-path
-            android:pathData="M6,6h20v20h-20z"/>
-        <path
-            android:pathData="M12.063,21L11,19.938L14.938,16L11,12.063L12.063,11L16,14.938L19.938,11L21,12.063L17.063,16L21,19.938L19.938,21L16,17.063L12.063,21Z"
-            android:fillColor="@color/materialColorOnSurfaceVariant"/>
-    </group>
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:strokeWidth="2.4"
+        android:strokeColor="@color/materialColorOnSurfaceVariant"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M5.5 5.5l13 13M18.5 5.5l-13 13" />
 </vector>

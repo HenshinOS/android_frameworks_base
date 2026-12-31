@@ -1,3 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
 <!--
   ~ Copyright (C) 2025 The Android Open Source Project
   ~
@@ -13,14 +14,17 @@
   ~ See the License for the specific language governing permissions and
   ~ limitations under the License.
   -->
-
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
-    android:viewportWidth="960"
-    android:viewportHeight="960"
+    android:viewportWidth="24"
+    android:viewportHeight="24"
     android:tint="?attr/colorControlNormal">
-  <path
-      android:fillColor="@android:color/white"
-      android:pathData="M480,880Q466,880 456,872Q446,864 441,851Q422,795 393.5,746Q365,697 314,631Q263,565 231.5,505Q200,445 200,360Q200,243 281.5,161.5Q363,80 480,80Q597,80 678.5,161.5Q760,243 760,360Q760,451 725.5,511.5Q691,572 646,631Q592,703 564.5,750.5Q537,798 519,851Q514,865 503.5,872.5Q493,880 480,880ZM480,460Q522,460 551,431Q580,402 580,360Q580,318 551,289Q522,260 480,260Q438,260 409,289Q380,318 380,360Q380,402 409,431Q438,460 480,460Z"/>
+    <path
+        android:fillColor="@android:color/white"
+        android:fillAlpha="0.4"
+        android:pathData="M12 22.5s7.8-6.6 7.8-12.7a7.8 7.8 0 1 0-15.6 0c0 6.1 7.8 12.7 7.8 12.7z" />
+    <path
+        android:fillColor="@android:color/white"
+        android:pathData="M8.8 9.8a3.2 3.2 0 1 1 6.4 0a3.2 3.2 0 1 1 -6.4 0z" />
 </vector>

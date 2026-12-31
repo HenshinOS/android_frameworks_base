@@ -14,47 +14,50 @@
   ~ See the License for the specific language governing permissions and
   ~ limitations under the License.
   -->
-
 <animated-vector xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:aapt="http://schemas.android.com/aapt"
-    android:drawable="@drawable/vd_screenrecord">
-    <target android:name="center">
+    xmlns:aapt="http://schemas.android.com/aapt">
+    <aapt:attr name="android:drawable">
+        <vector
+            android:width="24dp"
+            android:height="24dp"
+            android:viewportWidth="24"
+            android:viewportHeight="24">
+            <group
+                android:name="all"
+                android:pivotX="12"
+                android:pivotY="12">
+                <path
+                    android:fillColor="#FFFFFFFF"
+                    android:fillAlpha="0.4"
+                    android:pathData="M6.6 4.5h10.8a4.6 4.6 0 0 1 4.6 4.6v5.8a4.6 4.6 0 0 1 -4.6 4.6h-10.8a4.6 4.6 0 0 1 -4.6 -4.6v-5.8a4.6 4.6 0 0 1 4.6 -4.6z" />
+                <group
+                    android:name="pop"
+                    android:pivotX="12"
+                    android:pivotY="12">
+                    <path
+                        android:fillColor="#FFFFFFFF"
+                        android:pathData="M8.3 12a3.7 3.7 0 1 1 7.4 0a3.7 3.7 0 1 1 -7.4 0z" />
+                </group>
+            </group>
+        </vector>
+    </aapt:attr>
+    <target android:name="pop">
         <aapt:attr name="android:animation">
-            <set>
+            <set android:ordering="together">
                 <objectAnimator
-                    android:duration="500"
+                    android:duration="450"
                     android:interpolator="@anim/overshoot"
-                    android:propertyName="pathData"
-                    android:valueType="pathType"
+                    android:propertyName="scaleX"
                     android:startOffset="0"
-                    android:valueFrom="@string/path_screenrecord_center_off"
-                    android:valueTo="@string/path_screenrecord_center_on" />
-            </set>
-        </aapt:attr>
-    </target>
-    <target android:name="center_group">
-        <aapt:attr name="android:animation">
-            <set>
+                    android:valueFrom="0.3"
+                    android:valueTo="1" />
                 <objectAnimator
-                    android:duration="500"
+                    android:duration="450"
                     android:interpolator="@anim/overshoot"
-                    android:propertyName="rotation"
+                    android:propertyName="scaleY"
                     android:startOffset="0"
-                    android:valueFrom="0"
-                    android:valueTo="180" />
-            </set>
-        </aapt:attr>
-    </target>
-    <target android:name="outer_group">
-        <aapt:attr name="android:animation">
-            <set>
-                <objectAnimator
-                    android:duration="500"
-                    android:interpolator="@anim/overshoot"
-                    android:propertyName="rotation"
-                    android:startOffset="0"
-                    android:valueFrom="0"
-                    android:valueTo="360" />
+                    android:valueFrom="0.3"
+                    android:valueTo="1" />
             </set>
         </aapt:attr>
     </target>

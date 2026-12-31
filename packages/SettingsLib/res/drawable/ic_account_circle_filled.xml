@@ -1,3 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
 <!--
   ~ Copyright (C) 2022 The Android Open Source Project
   ~
@@ -18,10 +19,14 @@
     android:height="24dp"
     android:viewportWidth="24"
     android:viewportHeight="24">
-  <path
-      android:fillColor="#FFFFFF"
-      android:pathData="M12,2C6.48,2 2,6.48 2,12s4.48,10 10,10 10,-4.48 10,-10S17.52,2 12,2zM18.36,16.83c-1.43,-1.74 -4.9,-2.33 -6.36,-2.33s-4.93,0.59 -6.36,2.33A7.95,7.95 0,0 1,4 12c0,-4.41 3.59,-8 8,-8s8,3.59 8,8c0,1.82 -0.62,3.49 -1.64,4.83z"/>
-  <path
-      android:fillColor="#FFFFFF"
-      android:pathData="M12,6c-1.94,0 -3.5,1.56 -3.5,3.5S10.06,13 12,13s3.5,-1.56 3.5,-3.5S13.94,6 12,6z"/>
+    <path
+        android:fillColor="#FFFFFF"
+        android:fillAlpha="0.4"
+        android:pathData="M1.8 12a10.2 10.2 0 1 1 20.4 0a10.2 10.2 0 1 1 -20.4 0z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M8.4 9.5a3.6 3.6 0 1 1 7.2 0a3.6 3.6 0 1 1 -7.2 0z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M5.8 18.6c1-2.6 3.4-4.1 6.2-4.1s5.2 1.5 6.2 4.1a9.3 9.3 0 0 1-12.4 0z" />
 </vector>

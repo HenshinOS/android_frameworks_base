@@ -1,3 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
 <!--
    Copyright (C) 2024 The Android Open Source Project
 
@@ -16,12 +17,21 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
-    android:viewportWidth="960"
-    android:viewportHeight="960"
-    android:tint="?attr/colorControlNormal"
-    android:autoMirrored="true">
-
-<path
-    android:fillColor="@android:color/white"
-    android:pathData="M200,760h360v-200h200v-360L200,200v560ZM200,840q-33,0 -56.5,-23.5T120,760v-560q0,-33 23.5,-56.5T200,120h560q33,0 56.5,23.5T840,200v400L600,840L200,840ZM280,560v-80h200v80L280,560ZM280,400v-80h400v80L280,400ZM200,760v-560,560Z"/>
+    android:viewportWidth="24"
+    android:viewportHeight="24"
+    android:autoMirrored="true"
+    android:tint="?attr/colorControlNormal">
+    <path
+        android:fillColor="@android:color/white"
+        android:fillAlpha="0.4"
+        android:pathData="M5.5 2.5h13a3 3 0 0 1 3 3V15l-6.5 6.5H5.5a3 3 0 0 1-3-3v-13a3 3 0 0 1 3-3z" />
+    <path
+        android:fillColor="@android:color/white"
+        android:pathData="M21.5 15h-3.5a3 3 0 0 0-3 3v3.5z" />
+    <path
+        android:strokeWidth="2"
+        android:strokeColor="@android:color/white"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M7 8h10M7 12.5h5" />
 </vector>

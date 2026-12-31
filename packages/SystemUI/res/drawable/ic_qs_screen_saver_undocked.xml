@@ -1,3 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
 <!--
     Copyright (C) 2022 The Android Open Source Project
 
@@ -21,10 +22,9 @@
     android:tint="?android:attr/colorControlNormal">
     <path
         android:fillColor="@android:color/white"
-        android:pathData="M14.5,9l-3.5,4.51l-2.5,-3.01l-3.5,4.5l14,0z"
-        />
+        android:pathData="M20.5 14.6A9 9 0 0 1 9.4 3.5a9 9 0 1 0 11.1 11.1z" />
     <path
         android:fillColor="@android:color/white"
-        android:pathData="M21,4H3C1.9,4 1,4.9 1,6V17C1,18.1 1.9,19 3,19H5H19H21C22.1,19 23,18.1 23,17V6C23,4.9 22.1,4 21,4ZM21,17H3V6H21V17Z"
-        />
+        android:fillAlpha="0.4"
+        android:pathData="M14.5 6.5a3 3 0 1 1 6 0a3 3 0 1 1 -6 0z" />
 </vector>

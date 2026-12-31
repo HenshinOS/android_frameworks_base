@@ -1,3 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
 <!--
 Copyright (C) 2026 The Android Open Source Project
 
@@ -14,14 +15,16 @@ Copyright (C) 2026 The Android Open Source Project
     limitations under the License.
 -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:autoMirrored="true"
+    android:width="24dp"
     android:height="24dp"
-    android:viewportHeight="960"
-    android:viewportWidth="960"
-    android:width="24dp">
-
+    android:viewportWidth="24"
+    android:viewportHeight="24"
+    android:autoMirrored="true">
     <path
         android:fillColor="#e8eaed"
-        android:pathData="M240,120h400v520L360,920l-50,-50q-7,-7 -11.5,-19t-4.5,-23v-14l44,-174L120,640q-32,0 -56,-24t-24,-56v-80q0,-7 1.5,-15t4.5,-15l120,-282q9,-20 30,-34t44,-14ZM720,640v-520h160v520L720,640Z" />
-
+        android:fillAlpha="0.4"
+        android:pathData="M7.5 13.5l4.5 8a2.5 2.5 0 0 0 2.5-2.5v-4h4.3a2.5 2.5 0 0 0 2.45-3l-1.4-7A2.5 2.5 0 0 0 17.4 3H7.5z" />
+    <path
+        android:fillColor="#e8eaed"
+        android:pathData="M3.8 3h.9a1.8 1.8 0 0 1 1.8 1.8v6.9a1.8 1.8 0 0 1 -1.8 1.8h-.9a1.8 1.8 0 0 1 -1.8 -1.8v-6.9a1.8 1.8 0 0 1 1.8 -1.8z" />
 </vector>

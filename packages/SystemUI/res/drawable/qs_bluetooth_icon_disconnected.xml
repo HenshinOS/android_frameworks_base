@@ -15,83 +15,43 @@
     limitations under the License.
 -->
 <animated-vector xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:aapt="http://schemas.android.com/aapt"
-    android:drawable="@drawable/vd_bluetooth_buds">
-    <target android:name="circle_left">
+    xmlns:aapt="http://schemas.android.com/aapt">
+    <aapt:attr name="android:drawable">
+        <vector
+            android:width="24dp"
+            android:height="24dp"
+            android:viewportWidth="24"
+            android:viewportHeight="24">
+            <group
+                android:name="all"
+                android:pivotX="12"
+                android:pivotY="12">
+                <path
+                    android:strokeWidth="2"
+                    android:strokeColor="#FFFFFFFF"
+                    android:strokeLineCap="round"
+                    android:strokeLineJoin="round"
+                    android:pathData="M7 7.5l10 9-5 4.5V3l5 4.5-10 9" />
+            </group>
+        </vector>
+    </aapt:attr>
+    <target android:name="all">
         <aapt:attr name="android:animation">
             <set android:ordering="together">
                 <objectAnimator
-                    android:duration="150"
-                    android:interpolator="@anim/ease_out"
-                    android:propertyName="translateX"
-                    android:startOffset="0"
-                    android:valueFrom="23.7"
-                    android:valueTo="26.7" />
-                <objectAnimator
-                    android:duration="150"
-                    android:interpolator="@anim/ease_out"
+                    android:duration="350"
+                    android:interpolator="@anim/overshoot"
                     android:propertyName="scaleX"
                     android:startOffset="0"
-                    android:valueFrom="1"
-                    android:valueTo="0.6" />
+                    android:valueFrom="0.8"
+                    android:valueTo="1" />
                 <objectAnimator
-                    android:duration="150"
-                    android:interpolator="@anim/ease_out"
+                    android:duration="350"
+                    android:interpolator="@anim/overshoot"
                     android:propertyName="scaleY"
                     android:startOffset="0"
-                    android:valueFrom="1"
-                    android:valueTo="0.6" />
-            </set>
-        </aapt:attr>
-    </target>
-    <target android:name="circle_left_path">
-        <aapt:attr name="android:animation">
-            <set>
-                <objectAnimator
-                    android:duration="50"
-                    android:propertyName="fillAlpha"
-                    android:startOffset="100"
-                    android:valueFrom="1"
-                    android:valueTo="0" />
-            </set>
-        </aapt:attr>
-    </target>
-    <target android:name="circle_right">
-        <aapt:attr name="android:animation">
-            <set android:ordering="together">
-                <objectAnimator
-                    android:duration="150"
-                    android:interpolator="@anim/ease_out"
-                    android:propertyName="translateX"
-                    android:startOffset="0"
-                    android:valueFrom="41.75"
-                    android:valueTo="38.75" />
-                <objectAnimator
-                    android:duration="150"
-                    android:interpolator="@anim/ease_out"
-                    android:propertyName="scaleX"
-                    android:startOffset="0"
-                    android:valueFrom="1"
-                    android:valueTo="0.6" />
-                <objectAnimator
-                    android:duration="150"
-                    android:interpolator="@anim/ease_out"
-                    android:propertyName="scaleY"
-                    android:startOffset="0"
-                    android:valueFrom="1"
-                    android:valueTo="0.6" />
-            </set>
-        </aapt:attr>
-    </target>
-    <target android:name="circle_right_path">
-        <aapt:attr name="android:animation">
-            <set>
-                <objectAnimator
-                    android:duration="50"
-                    android:propertyName="fillAlpha"
-                    android:startOffset="100"
-                    android:valueFrom="1"
-                    android:valueTo="0" />
+                    android:valueFrom="0.8"
+                    android:valueTo="1" />
             </set>
         </aapt:attr>
     </target>

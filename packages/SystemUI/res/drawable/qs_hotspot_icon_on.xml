@@ -15,59 +15,108 @@
     limitations under the License.
 -->
 <animated-vector xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:aapt="http://schemas.android.com/aapt"
-    android:drawable="@drawable/vd_hotspot">
-    <target android:name="ring0">
+    xmlns:aapt="http://schemas.android.com/aapt">
+    <aapt:attr name="android:drawable">
+        <vector
+            android:width="24dp"
+            android:height="24dp"
+            android:viewportWidth="24"
+            android:viewportHeight="24">
+            <group
+                android:name="all"
+                android:pivotX="12"
+                android:pivotY="12">
+                <group
+                    android:name="pop"
+                    android:pivotX="12"
+                    android:pivotY="12">
+                    <path
+                        android:fillColor="#FFFFFFFF"
+                        android:pathData="M9.3 12a2.7 2.7 0 1 1 5.4 0a2.7 2.7 0 1 1 -5.4 0z" />
+                </group>
+                <group
+                    android:name="w2"
+                    android:pivotX="12"
+                    android:pivotY="18">
+                    <path
+                        android:strokeWidth="2"
+                        android:strokeColor="#FFFFFFFF"
+                        android:strokeLineCap="round"
+                        android:strokeLineJoin="round"
+                        android:pathData="M7.2 16.8a6.8 6.8 0 1 1 9.6 0" />
+                </group>
+                <group
+                    android:name="w3"
+                    android:pivotX="12"
+                    android:pivotY="18">
+                    <path
+                        android:strokeWidth="2"
+                        android:strokeColor="#FFFFFFFF"
+                        android:strokeAlpha="0.4"
+                        android:strokeLineCap="round"
+                        android:strokeLineJoin="round"
+                        android:pathData="M4.2 19.8a11 11 0 1 1 15.6 0" />
+                </group>
+            </group>
+        </vector>
+    </aapt:attr>
+    <target android:name="pop">
         <aapt:attr name="android:animation">
             <set android:ordering="together">
                 <objectAnimator
-                    android:duration="650"
+                    android:duration="450"
                     android:interpolator="@anim/overshoot"
-                    android:propertyName="pathData"
+                    android:propertyName="scaleX"
                     android:startOffset="0"
-                    android:valueFrom="@string/path_hotspot_ring1"
-                    android:valueTo="@string/path_hotspot_ring2"
-                    android:valueType="pathType" />
+                    android:valueFrom="0.3"
+                    android:valueTo="1" />
                 <objectAnimator
-                    android:duration="100"
-                    android:propertyName="strokeAlpha"
-                    android:startOffset="100"
-                    android:valueFrom="0"
+                    android:duration="450"
+                    android:interpolator="@anim/overshoot"
+                    android:propertyName="scaleY"
+                    android:startOffset="0"
+                    android:valueFrom="0.3"
                     android:valueTo="1" />
             </set>
         </aapt:attr>
     </target>
-    <target android:name="ring1">
+    <target android:name="w2">
         <aapt:attr name="android:animation">
             <set android:ordering="together">
                 <objectAnimator
-                    android:duration="650"
+                    android:duration="450"
                     android:interpolator="@anim/overshoot"
-                    android:propertyName="pathData"
-                    android:startOffset="0"
-                    android:valueFrom="@string/path_hotspot_ring2"
-                    android:valueTo="@string/path_hotspot_ring3"
-                    android:valueType="pathType" />
+                    android:propertyName="scaleX"
+                    android:startOffset="90"
+                    android:valueFrom="0.35"
+                    android:valueTo="1" />
+                <objectAnimator
+                    android:duration="450"
+                    android:interpolator="@anim/overshoot"
+                    android:propertyName="scaleY"
+                    android:startOffset="90"
+                    android:valueFrom="0.35"
+                    android:valueTo="1" />
             </set>
         </aapt:attr>
     </target>
-    <target android:name="ring2">
+    <target android:name="w3">
         <aapt:attr name="android:animation">
             <set android:ordering="together">
                 <objectAnimator
-                    android:duration="650"
+                    android:duration="450"
                     android:interpolator="@anim/overshoot"
-                    android:propertyName="pathData"
-                    android:startOffset="0"
-                    android:valueFrom="@string/path_hotspot_ring3"
-                    android:valueTo="@string/path_hotspot_ring4"
-                    android:valueType="pathType" />
+                    android:propertyName="scaleX"
+                    android:startOffset="180"
+                    android:valueFrom="0.5"
+                    android:valueTo="1" />
                 <objectAnimator
-                    android:duration="100"
-                    android:propertyName="strokeAlpha"
-                    android:startOffset="0"
-                    android:valueFrom="1"
-                    android:valueTo="0" />
+                    android:duration="450"
+                    android:interpolator="@anim/overshoot"
+                    android:propertyName="scaleY"
+                    android:startOffset="180"
+                    android:valueFrom="0.5"
+                    android:valueTo="1" />
             </set>
         </aapt:attr>
     </target>

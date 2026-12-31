@@ -15,19 +15,49 @@
     limitations under the License.
 -->
 <animated-vector xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:aapt="http://schemas.android.com/aapt"
-    android:drawable="@drawable/vd_inversion">
-    <target android:name="mask">
+    xmlns:aapt="http://schemas.android.com/aapt">
+    <aapt:attr name="android:drawable">
+        <vector
+            android:width="24dp"
+            android:height="24dp"
+            android:viewportWidth="24"
+            android:viewportHeight="24">
+            <group
+                android:name="all"
+                android:pivotX="12"
+                android:pivotY="12">
+                <path
+                    android:fillColor="#FFFFFFFF"
+                    android:fillAlpha="0.4"
+                    android:pathData="M12 2S4.8 9.7 4.8 14.7a7.2 7.2 0 0 0 14.4 0C19.2 9.7 12 2 12 2z" />
+                <group
+                    android:name="pop"
+                    android:pivotX="12"
+                    android:pivotY="12">
+                    <path
+                        android:fillColor="#FFFFFFFF"
+                        android:pathData="M12 2S4.8 9.7 4.8 14.7a7.2 7.2 0 0 0 7.2 7.2z" />
+                </group>
+            </group>
+        </vector>
+    </aapt:attr>
+    <target android:name="pop">
         <aapt:attr name="android:animation">
-            <set>
+            <set android:ordering="together">
                 <objectAnimator
-                    android:duration="500"
+                    android:duration="450"
                     android:interpolator="@anim/overshoot"
-                    android:propertyName="pathData"
+                    android:propertyName="scaleX"
                     android:startOffset="0"
-                    android:valueFrom="@string/path_inversion_mask_off"
-                    android:valueTo="@string/path_inversion_mask_on"
-                    android:valueType="pathType" />
+                    android:valueFrom="0.3"
+                    android:valueTo="1" />
+                <objectAnimator
+                    android:duration="450"
+                    android:interpolator="@anim/overshoot"
+                    android:propertyName="scaleY"
+                    android:startOffset="0"
+                    android:valueFrom="0.3"
+                    android:valueTo="1" />
             </set>
         </aapt:attr>
     </target>
