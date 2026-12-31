@@ -17,6 +17,10 @@ internal data class HenshinVolumeShadow(
 
 internal data class HenshinVolumeBorder(val top: Int, val bottom: Int)
 
+/** How much is out of focus behind the volume panel, which has text and icons but no picture. */
+internal val GlassStyle.volumeBlur: Float
+    get() = if (isClear) maxOf(blur, HenshinGlass.TEXT_BLUR.value) else blur
+
 /** The shadow's dimensions in dp and its ARGB color, or null when it is disabled. */
 internal fun GlassStyle.volumeShadow(isNight: Boolean): HenshinVolumeShadow? {
     if (!shadow) return null

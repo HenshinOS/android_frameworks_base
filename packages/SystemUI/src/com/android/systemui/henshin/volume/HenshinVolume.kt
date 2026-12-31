@@ -209,7 +209,7 @@ private fun Volume(
     val style by viewModel.glassStyle.collectAsStateWithLifecycle()
     val isSolid by viewModel.isSolid.collectAsStateWithLifecycle()
     val isBlurSupported by viewModel.isBlurSupported.collectAsStateWithLifecycle()
-    val isBlurred = isBlurSupported && !isSolid && style.blur > 0f
+    val isBlurred = isBlurSupported && !isSolid && (style.isClear || style.blur > 0f)
     val sounds by viewModel.all.collectAsStateWithLifecycle()
     val ringerModel by viewModel.ringer.collectAsStateWithLifecycle()
     val hasCaptions by viewModel.areCaptionsVisible.collectAsStateWithLifecycle()
@@ -295,7 +295,7 @@ private fun Volume(
         modifier =
             Modifier.placeAt { glassNow() }
                 .glassPress(glass.style, capsuleInteraction, glass.shape)
-                .henshinGlass(glass, rememberBackgroundBlur(isBlurred, style.blur.dp))
+                .henshinGlass(glass, rememberBackgroundBlur(isBlurred, style.volumeBlur.dp))
                 .clip(glass.shape),
     ) {
         if (open < 1f) {
@@ -632,7 +632,7 @@ private fun GlassButton(
                     Rect(middle.x - half, middle.y - half, middle.x + half, middle.y + half)
                 }
                 .glassPress(glass.style, interaction, glass.shape)
-                .henshinGlass(glass, rememberBackgroundBlur(isBlurred, glass.style.blur.dp))
+                .henshinGlass(glass, rememberBackgroundBlur(isBlurred, glass.style.volumeBlur.dp))
                 .clip(glass.shape)
                 .clickable(
                     interactionSource = interaction,

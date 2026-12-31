@@ -103,13 +103,45 @@ class GlassStyleTest {
     @Test
     fun theGaussianPreset_isOnlyABlur() {
         assertEquals(0f, GlassStyle.Gaussian.refractionAmount, 0f)
-        assertEquals(false, GlassStyle.Gaussian.highlight)
-        assertEquals(1f, GlassStyle.Gaussian.saturation, 0f)
+        assertEquals(0f, GlassStyle.Gaussian.wave, 0f)
+        assertTrue(GlassStyle.Gaussian.blur > GlassStyle.Vibrant.blur)
     }
 
     @Test
     fun theVibrantPreset_isMoreColorfulThanTheLiquidOne() {
         assertTrue(GlassStyle.Vibrant.saturation > GlassStyle.Liquid.saturation)
-        assertTrue(GlassStyle.Vibrant.highlightWidth >= GlassStyle.Liquid.highlightWidth)
+    }
+
+    @Test
+    fun thePresets_areClearGlass() {
+        assertTrue(GlassStyle.Liquid.isClear)
+        assertTrue(GlassStyle.Vibrant.isClear)
+        assertTrue(GlassStyle.Gaussian.isClear)
+    }
+
+    @Test
+    fun aPresetFromBeforeClearGlass_isTheNewOne() {
+        assertEquals(
+            GlassStyle.Liquid,
+            GlassStyle.parse("{\"preset\":\"liquid\",\"blur\":14.0,\"tintAlpha\":1.0}"),
+        )
+    }
+
+    @Test
+    fun aStyleFromBeforeClearGlass_staysAsItWas() {
+        val style = GlassStyle.parse("{\"preset\":\"custom\",\"blur\":9,\"tintAlpha\":0.5}")
+        assertEquals(false, style.isClear)
+        assertEquals(9f, style.blur, 0f)
+        assertEquals(0f, style.wave, 0f)
+    }
+
+    @Test
+    fun aSlider_readsBackWhatItSet() {
+        val style = GlassStyle.Liquid.withBend(.4f).withRim(.3f).withShade(.7f).withBounce(.9f)
+        assertEquals(.4f, style.bend, .001f)
+        assertEquals(.3f, style.rim, .001f)
+        assertEquals(.7f, style.shade, .001f)
+        assertEquals(.9f, style.bounce, .001f)
+        assertEquals(style, GlassStyle.parse(style.toText()))
     }
 }

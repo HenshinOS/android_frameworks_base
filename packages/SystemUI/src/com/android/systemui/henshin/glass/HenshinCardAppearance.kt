@@ -23,13 +23,24 @@ internal data class HenshinCardAppearance(
     }
 }
 
-/** The height and amount of the lens, in the pixels of the card's window. */
+/** The height and amount of the lens and its wave, in the pixels of the card's window. */
 internal fun GlassStyle.cardRefraction(density: Float): FloatArray =
-    floatArrayOf(refractionHeight * density, refractionAmount * density)
+    floatArrayOf(
+        refractionHeight * density,
+        refractionAmount * density,
+        wave * density * TEXT_WAVE,
+    )
 
-/** The user's ground, adjusted for the theme's ink, or the theme ground when none was chosen. */
+/**
+ * The user's ground, adjusted for the theme's ink, or the theme ground when none was chosen. The
+ * white on clear glass is so thin that the picture below it is what the ink has to stand out from.
+ */
 internal fun GlassStyle.cardSurface(fallback: Int, isNight: Boolean): Int =
-    (surfaceColor ?: fallback).readableGround(isNight)
+    if (isClear && surfaceColor == null) fallback
+    else (surfaceColor ?: fallback).readableGround(isNight)
+
+/** Text is read more easily on glass that sways less. */
+private const val TEXT_WAVE = .5f
 
 /** The three stops of the card's edge gradient, or null when the edge is disabled. */
 internal fun GlassStyle.cardEdgeColors(isNight: Boolean, isSolid: Boolean): IntArray? {

@@ -72,7 +72,10 @@ constructor(
             ) { text, intensity, corner ->
                 val style =
                     if (text.isNullOrBlank())
-                        GlassStyle.Liquid.copy(blur = HenshinGlass.frost(intensity).value)
+                        GlassStyle.ofBlur(
+                            HenshinGlass.frost(intensity).value,
+                            isUsual = intensity == HenshinGlass.DEFAULT_INTENSITY,
+                        )
                     else GlassStyle.parse(text)
                 style.withCorner(corner)
             }

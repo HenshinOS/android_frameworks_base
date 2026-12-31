@@ -25,8 +25,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.Density
@@ -36,6 +39,7 @@ import androidx.compose.ui.unit.lerp
 import com.android.internal.graphics.drawable.BackgroundBlurDrawable
 import com.android.systemui.henshin.controls.GlassStyle
 import com.android.systemui.henshin.glass.HenshinScreen
+import com.kyant.backdrop.effects.GlassRim
 import kotlin.math.min
 import kotlin.math.roundToInt
 
@@ -64,7 +68,12 @@ class HenshinGlass(
     val isSolid: Boolean = false,
     /** How the glass looks and moves, as the user chose it. */
     val style: GlassStyle = GlassStyle.Liquid,
+    /** What is off on a solid panel by day. */
+    private val solidOff: Color = SolidColors.Usual.off,
 ) {
+    /** The strength of the crisp light on the edge of each block, or null for the usual edge. */
+    val rim: Float?
+        get() = style.rim.takeIf { it >= 0f && !isSolid }?.let { if (isNight) it * .8f else it }
     val shape = RoundedCornerShape(BlockCorner(corner))
     /** What is on, if it has no color of its own, and what a slider is filled with. */
     val on: Color = Color.White
@@ -77,7 +86,7 @@ class HenshinGlass(
     val idle: Color =
         when {
             isNight -> block
-            isSolid -> Color(0xFFBCC6D7)
+            isSolid -> solidOff
             style.tint != null -> block
             else -> Color(0xFF55647E).copy(alpha = .20f)
         }
@@ -101,7 +110,10 @@ class HenshinGlass(
         const val CORNER = "henshin_controls_corner"
         const val SOLID = 1
         val BLUR = 28.dp
-        private val NIGHT_BLOCK = Color(0xFF222934)
+        /** At least this much is out of focus behind text that has nothing else below it. */
+        val TEXT_BLUR = 12.dp
+        /** By night white lies on darker things, and would be too much of it. */
+        private const val NIGHT_MILK = .6f
 
         fun corner(roundness: Int): Dp =
             if (roundness < DEFAULT_CORNER) lerp(8.dp, 26.dp, roundness / 50f)
@@ -113,10 +125,18 @@ class HenshinGlass(
             else lerp(14.dp, 30.dp, (intensity - DEFAULT_INTENSITY) / 50f)
 
         /** The shade over the screen, on which the glass of a panel lies. */
-        fun veil(isNight: Boolean, intensity: Int, isSolid: Boolean = false): Color =
-            if (isSolid) if (isNight) Color(0xF207090D) else Color(0xF2E3E8F0)
-            else if (isNight) Color(0xFF090C12).copy(alpha = .40f + .18f * intensity / 100)
-            else Color(0xFFF1F5FB).copy(alpha = .48f + .20f * intensity / 100)
+        fun veil(isNight: Boolean, intensity: Int, style: GlassStyle): Color {
+            // The blur of clear glass says nothing about how much is seen through it. By day the
+            // ink is dark, and needs a light ground also on a dark wallpaper.
+            val part =
+                when {
+                    !style.isClear -> intensity / 100f
+                    isNight -> .2f
+                    else -> 1f
+                }
+            return if (isNight) Color(0xFF090C12).copy(alpha = .40f + .18f * part)
+            else Color(0xFFF1F5FB).copy(alpha = .48f + .20f * part)
+        }
 
         fun of(
             isNight: Boolean,
@@ -126,11 +146,13 @@ class HenshinGlass(
             corner: Dp = corner(DEFAULT_CORNER),
             isSolid: Boolean = false,
             style: GlassStyle = GlassStyle.Liquid,
+            solid: SolidColors = SolidColors.Usual,
         ): HenshinGlass {
             // Without a blur the things behind would make it hard to read.
             fun alpha(original: Float, clear: Float, opaque: Float): Float {
                 if (isSolid) return 1f
                 if (!isBlurred) return .96f
+                if (style.isClear) return original
                 val delta = (intensity - DEFAULT_INTENSITY) / 50f
                 return original + delta * (if (delta < 0) original - clear else opaque - original)
             }
@@ -140,12 +162,22 @@ class HenshinGlass(
                 val chosenTint = style.tint
                 val chosen =
                     if (chosenTint != null) Color(chosenTint.readableGround(isNight)) else theme
+                if (chosenTint != null && style.isClear) {
+                    return chosen.copy(alpha = maxOf(theme.alpha, style.milkAlpha))
+                }
                 return chosen.copy(alpha = (chosen.alpha * style.tintAlpha).coerceIn(0f, 1f))
             }
+            /** What lies on a block that bends the screen, whose picture is toned for the ink. */
+            fun block(theme: Color): Color =
+                when {
+                    !style.isClear || !isBlurred -> tint(theme)
+                    style.tint != null -> tint(Color.Transparent)
+                    else -> Color.White.copy(alpha = style.milk * if (isNight) NIGHT_MILK else 1f)
+                }
             return if (isNight)
                 HenshinGlass(
                     tint =
-                        if (isSolid) NIGHT_BLOCK
+                        if (isSolid) solid.block
                         else tint(Color(0xFF11141B).copy(alpha = alpha(.58f, .36f, .92f))),
                     rimTop = Color.White.copy(alpha = if (isSolid) .14f else .30f),
                     rimBottom = Color.White.copy(alpha = .08f),
@@ -153,9 +185,9 @@ class HenshinGlass(
                     soft = Color(0xFFB4BCCB),
                     well = Color.White.copy(alpha = .10f),
                     block =
-                        if (isSolid) NIGHT_BLOCK
+                        if (isSolid) solid.block
                         else if (screen != null)
-                            tint(Color(0xFF2B3342).copy(alpha = alpha(.34f, .10f, .84f)))
+                            block(Color(0xFF2B3342).copy(alpha = alpha(.34f, .10f, .84f)))
                         else tint(Color.White.copy(alpha = .11f)),
                     blockRim = Color.White.copy(alpha = if (isSolid) .09f else .16f),
                     accent = Color(0xFF2F7BE6),
@@ -170,16 +202,18 @@ class HenshinGlass(
                 )
             else
                 HenshinGlass(
-                    tint = tint(Color(0xFFF7F9FD).copy(alpha = alpha(.62f, .40f, .94f))),
+                    tint =
+                        if (isSolid) solid.block
+                        else tint(Color(0xFFF7F9FD).copy(alpha = alpha(.62f, .40f, .94f))),
                     rimTop = Color.White.copy(alpha = .85f),
                     rimBottom = Color(0xFF0B1220).copy(alpha = .10f),
                     ink = Color(0xFF0B1220),
                     soft = Color(0xFF465066),
                     well = Color(0xFF0B1220).copy(alpha = .09f),
                     block =
-                        if (isSolid) Color.White
+                        if (isSolid) solid.block
                         else if (screen != null)
-                            tint(Color.White.copy(alpha = alpha(.40f, .12f, .86f)))
+                            block(Color.White.copy(alpha = alpha(.40f, .12f, .86f)))
                         else tint(Color.White.copy(alpha = .58f)),
                     blockRim = Color.White.copy(alpha = .80f),
                     accent = Color(0xFF1763CF),
@@ -191,7 +225,37 @@ class HenshinGlass(
                     corner = corner,
                     isSolid = isSolid,
                     style = style,
+                    solidOff = solid.off,
                 )
+        }
+    }
+}
+
+/** The colors of the solid panels, which come from the wallpaper like those of the home screen. */
+@Immutable
+data class SolidColors(val block: Color, val off: Color, val veil: Color) {
+    companion object {
+        /** By night, and until the colors of the wallpaper are asked for. */
+        val Usual = SolidColors(Color(0xFF222934), Color(0xFFBCC6D7), Color(0xFF0B0E13))
+    }
+}
+
+@Composable
+fun solidColors(): SolidColors {
+    val context = LocalContext.current
+    val isNight = isSystemInDarkTheme()
+    // It changes with the colors of the system as well.
+    return remember(context, LocalConfiguration.current, isNight) {
+        fun color(id: Int) = Color(context.getColor(id))
+        if (isNight) {
+            val block = color(android.R.color.system_accent2_800)
+            SolidColors(block, block, lerp(Color.Black, block, .32f))
+        } else {
+            SolidColors(
+                color(android.R.color.system_accent2_10),
+                color(android.R.color.system_accent2_200),
+                color(android.R.color.system_accent2_100),
+            )
         }
     }
 }
@@ -226,7 +290,8 @@ fun rememberHenshinGlass(
     style: GlassStyle = GlassStyle.Liquid,
 ): HenshinGlass {
     val isNight = isSystemInDarkTheme()
-    return remember(isNight, isBlurred, intensity, isSolid, style) {
+    val solid = solidColors()
+    return remember(isNight, isBlurred, intensity, isSolid, style, solid) {
         HenshinGlass.of(
             isNight,
             isBlurred,
@@ -234,6 +299,7 @@ fun rememberHenshinGlass(
             corner = HenshinGlass.corner(style.corner),
             isSolid = isSolid,
             style = style,
+            solid = solid,
         )
     }
 }
@@ -254,6 +320,12 @@ fun rememberBackgroundBlur(isBlurred: Boolean, radius: Dp = HenshinGlass.BLUR): 
 }
 
 private val shadow = Paint(Paint.ANTI_ALIAS_FLAG)
+private val glassRim by lazy { GlassRim() }
+
+/** The crisp light on the edge of a pane that fills this. */
+internal fun DrawScope.drawGlassRim(strength: Float, radius: Float) = drawIntoCanvas {
+    glassRim.draw(it.nativeCanvas, 0f, 0f, size.width, size.height, radius, strength, density)
+}
 
 fun Modifier.henshinGlass(glass: HenshinGlass, blur: BackgroundBlurDrawable?) =
     drawBehind {
@@ -288,6 +360,11 @@ fun Modifier.henshinGlass(glass: HenshinGlass, blur: BackgroundBlurDrawable?) =
             glass.volumeGround,
             cornerRadius = CornerRadius(radius),
         )
+        val rim = glass.rim
+        if (rim != null) {
+            drawGlassRim(rim, radius)
+            return@drawBehind
+        }
         val line = 1.dp.toPx()
         val border = style.volumeBorder(glass.rimTop.toArgb(), glass.rimBottom.toArgb())
         if (border != null && size.minDimension > line * 8)

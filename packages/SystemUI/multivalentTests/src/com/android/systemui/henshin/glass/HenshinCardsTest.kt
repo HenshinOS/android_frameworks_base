@@ -58,9 +58,10 @@ class HenshinCardsTest {
 
     @Test
     fun refraction_usesStyleAndDensity() {
-        val style = GlassStyle.Liquid.copy(refractionHeight = 10f, refractionAmount = 20f)
+        val style =
+            GlassStyle.Liquid.copy(refractionHeight = 10f, refractionAmount = 20f, wave = 4f)
 
-        assertArrayEquals(floatArrayOf(25f, 50f), style.cardRefraction(density = 2.5f), 0f)
+        assertArrayEquals(floatArrayOf(25f, 50f, 5f), style.cardRefraction(density = 2.5f), 0f)
     }
 
     @Test
@@ -112,7 +113,7 @@ class HenshinCardsTest {
         )
         assertArrayEquals(
             intArrayOf(0x1FFFFFFF, 0x0AFFFFFF, 0x14FFFFFF),
-            GlassStyle.Liquid.cardEdgeColors(isNight = true, isSolid = true),
+            GlassStyle.Liquid.copy(borderAlpha = 1f).cardEdgeColors(isNight = true, isSolid = true),
         )
     }
 }

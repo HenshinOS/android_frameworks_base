@@ -25,6 +25,7 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.dp
 import com.android.systemui.henshin.controls.GlassStyle
 import com.android.systemui.henshin.volume.HenshinGlass
+import com.kyant.backdrop.effects.GlassRim
 import com.kyant.backdrop.effects.LensEffect
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -210,6 +211,7 @@ class HenshinCard(private val view: View) :
     private val density = view.resources.displayMetrics.density
     private val node = RenderNode("HenshinCard").apply { clipToBounds = true }
     private val lens by lazy { LensEffect() }
+    private val rim by lazy { GlassRim() }
     private val path = Path()
     private val edge =
         Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -286,7 +288,15 @@ class HenshinCard(private val view: View) :
                 if (glass.isSolid) null
                 else {
                     val refraction = style.cardRefraction(density)
-                    lens.of(width, height, radius, refraction[0], refraction[1])
+                    lens.of(
+                        width,
+                        height,
+                        radius,
+                        refraction[0],
+                        refraction[1],
+                        refraction[2],
+                        density,
+                    )
                 }
             )
             edge.shader =
@@ -322,7 +332,19 @@ class HenshinCard(private val view: View) :
         val isChosen = Color.alpha(color) > CHOSEN
         if (!isChosen || glass.isSolid) canvas.drawColor(ground)
         if (isChosen) canvas.drawColor(color)
-        if (edges != null) canvas.drawPath(path, edge)
+        if (style.rim >= 0f && !glass.isSolid) {
+            rim.draw(
+                canvas,
+                bounds.left.toFloat(),
+                bounds.top.toFloat(),
+                bounds.right.toFloat(),
+                bounds.bottom.toFloat(),
+                radii.first(),
+                if (glass.isNight) style.rim * .8f else style.rim,
+                density,
+                bottomRadius = radii.last(),
+            )
+        } else if (edges != null) canvas.drawPath(path, edge)
         canvas.restore()
         return true
     }

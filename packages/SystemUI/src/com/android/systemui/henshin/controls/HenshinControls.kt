@@ -9,13 +9,13 @@ import android.content.Context
 import android.service.quicksettings.Tile
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.LocalIndication
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -108,7 +108,9 @@ import com.android.systemui.henshin.volume.HenshinLevel
 import com.android.systemui.henshin.volume.HenshinLevelTarget
 import com.android.systemui.henshin.volume.HenshinTrack
 import com.android.systemui.henshin.volume.Track
+import com.android.systemui.henshin.volume.drawGlassRim
 import com.android.systemui.henshin.volume.rememberHenshinTrack
+import com.android.systemui.henshin.volume.solidColors
 import com.android.systemui.henshin.volume.trackSemantics
 import com.android.systemui.lifecycle.rememberViewModel
 import com.android.systemui.media.remedia.shared.model.MediaSessionState
@@ -127,7 +129,7 @@ import com.android.systemui.res.R
 import com.android.systemui.shade.ui.composable.OverlayShade
 import com.android.systemui.volume.panel.component.volume.slider.ui.viewmodel.AudioStreamSliderViewModel
 import com.kyant.backdrop.drawBackdrop
-import com.kyant.backdrop.effects.lens
+import com.kyant.backdrop.effects.liquid
 import com.kyant.backdrop.highlight.Highlight
 import com.kyant.backdrop.highlight.HighlightStyle
 import com.kyant.backdrop.shadow.Shadow
@@ -138,6 +140,10 @@ import kotlinx.coroutines.launch
 internal val GAP = 16.dp
 /** How much the glass on the lock screen blurs, so that nothing disturbs the text on it. */
 private val LOCKSCREEN_FROST = 24.dp
+/** The picture behind the glass is smaller than the screen, which this hides. */
+private val LEAST_BLUR = 5.dp
+/** Behind a panel the screen is out of focus, and must not look any sharper through the glass. */
+private val PANEL_BLUR = 14.dp
 /** From the edge of the screen to the blocks, of which four are as wide as high this way. */
 val HENSHIN_SIDE = 32.dp
 /** Between a button and its name. */
@@ -162,13 +168,18 @@ fun rememberPanelGlass(
         rememberHenshinScreen(
             repository.screenCapture,
             isWanted = isHenshin && !isSolid && isOpen,
-            maxOf(HenshinGlass.frost(intensity), if (isLockscreen) LOCKSCREEN_FROST else 0.dp),
+            when {
+                isLockscreen -> maxOf(style.blur.dp, LOCKSCREEN_FROST)
+                style.isClear -> PANEL_BLUR + style.blur.dp * .6f
+                else -> maxOf(style.blur.dp, LEAST_BLUR)
+            },
             style,
             isLockscreen = isLockscreen,
         )
-    return remember(intensity, isNight, isBlurred, screen, isSolid, style) {
+    val solid = solidColors()
+    return remember(intensity, isNight, isBlurred, screen, isSolid, style, solid) {
         val corner = HenshinGlass.corner(style.corner)
-        HenshinGlass.of(isNight, isBlurred, intensity, screen, corner, isSolid, style)
+        HenshinGlass.of(isNight, isBlurred, intensity, screen, corner, isSolid, style, solid)
     }
 }
 
@@ -201,9 +212,12 @@ fun henshinPanelColor(repository: HenshinControlsRepository, isBlurred: Boolean)
 fun henshinScrimColor(repository: HenshinControlsRepository, isBlurred: Boolean): Color {
     val isHenshin by repository.isHenshin.collectAsStateWithLifecycle()
     val intensity by repository.glassIntensity.collectAsStateWithLifecycle()
-    val isSolid = isPanelSolid(repository, isBlurred)
-    return if (isHenshin) HenshinGlass.veil(isSystemInDarkTheme(), intensity, isSolid)
-    else OverlayShade.Colors.ScrimBackground
+    val style by repository.glassStyle.collectAsStateWithLifecycle()
+    return when {
+        !isHenshin -> OverlayShade.Colors.ScrimBackground
+        isPanelSolid(repository, isBlurred) -> solidColors().veil
+        else -> HenshinGlass.veil(isSystemInDarkTheme(), intensity, style)
+    }
 }
 
 /** The ground of one block, in the color the user chose for all of them, if any. */
@@ -226,15 +240,16 @@ private fun Modifier.glassBlock(glass: HenshinGlass, screen: HenshinScreen, colo
         backdrop = screen,
         shape = { glass.shape },
         effects = {
-            lens(
+            liquid(
                 glass.style.refractionHeight.dp.toPx(),
                 glass.style.refractionAmount.dp.toPx(),
+                glass.style.wave.dp.toPx(),
                 depthEffect = glass.style.depth,
                 chromaticAberration = glass.style.chromaticAberration,
             )
         },
         highlight = {
-            if (!glass.style.highlight) null
+            if (!glass.style.highlight || glass.rim != null) null
             else {
                 val light = glass.style.highlightColor?.let { Color(it) }
                 Highlight(
@@ -261,6 +276,7 @@ private fun Modifier.glassBlock(glass: HenshinGlass, screen: HenshinScreen, colo
         },
         onDrawSurface = { drawRect(color()) },
         onDrawFront = {
+            glass.rim?.let { drawGlassRim(it, radiusOf(glass).x) }
             // A chosen edge color is drawn over the block. Without one, the highlight is the edge.
             val edge = glass.style.borderColor
             if (edge != null && glass.style.border) {
