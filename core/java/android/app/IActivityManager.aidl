@@ -1068,6 +1068,12 @@ interface IActivityManager {
     void unregisterAnrWarningListener(in IAnrWarningCallback callback);
 
     /** @hide */
+    String getSpoofPifConfig();
+
+    /** @hide */
+    String getSpoofGamePropsConfig();
+
+    /** @hide */
     String getSpoofTrickyStoreTarget();
 
     /** @hide */
@@ -1087,4 +1093,7 @@ interface IActivityManager {
 
     /** @hide */
     void setDuckRkpImportedKeybox(String keybox);
+
+    /** @hide */
+    void setSpoofTrickyStoreKeyBox(String keybox);
 }

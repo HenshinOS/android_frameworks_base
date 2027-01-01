@@ -14339,6 +14339,69 @@ public final class Settings {
         @FlaggedApi("com.android.server.notification.favorites_incoming_call_lights")
         public static final String LIGHT_ANIMATION_FAVORITE_CALLS_ENABLED =
                 "light_animation_favorite_calls_enabled";
+
+        /** @hide */
+        @Readable
+        public static final String CUSTOM_SPOOF_PROFILES = "custom_spoof_profiles";
+
+        /** @hide */
+        @Readable
+        public static final String PER_APPS_DEVICE_SPOOF = "per_apps_device_spoof";
+
+        /** @hide */
+        @Readable
+        public static final String PER_APPS_DEVICE_SPOOF_ENABLED = "per_apps_device_spoof_enabled";
+
+        /** @hide */
+        @Readable
+        public static final String PER_APPS_DEVICE_SPOOF_CACHE = "per_apps_device_spoof_cache";
+
+        /** @hide */
+        @Readable
+        public static final String PI_TENSOR_SPOOF = "pi_tensor_spoof";
+
+        /** @hide */
+        @Readable
+        public static final String TENSOR_TARGETS = "tensor_targets";
+
+        /** @hide */
+        @Readable
+        public static final String PI_VENDING_SPOOF = "pi_vending_spoof";
+
+        /** @hide */
+        @Readable
+        public static final String PI_PHOTOS_SPOOF = "pi_photos_spoof";
+
+        /** @hide */
+        @Readable
+        public static final String PI_SNAPCHAT_SPOOF = "pi_snapchat_spoof";
+
+        /** @hide */
+        public static final String SPOOF_PIF_CONFIG = "spoof_pif_config";
+
+        /** @hide */
+        public static final String SPOOF_GAMEPROPS_CONFIG = "spoof_gameprops_config";
+
+        /** @hide */
+        public static final String SPOOF_HIDE_APPLIST_ENABLED = "spoof_hide_applist_enabled";
+
+        /** @hide */
+        public static final String SPOOF_HIDE_APPLIST_CONFIG = "spoof_hide_applist_config";
+
+        /** @hide */
+        public static final String SPOOF_HIDE_APPLIST_BLOCKED_COUNT = "spoof_hide_applist_blocked_count";
+
+        /** @hide */
+        public static final String SPOOF_PLAYSTORE_DETACH_ENABLED = "spoof_playstore_detach_enabled";
+
+        /** @hide */
+        public static final String SPOOF_PLAYSTORE_DETACH_PACKAGES = "spoof_playstore_detach_packages";
+
+        /** @hide */
+        public static final String SPOOF_ISOLATION_POLICY_ENABLED = "spoof_isolation_policy_enabled";
+
+        /** @hide */
+        public static final String SPOOF_ISOLATION_POLICY_PACKAGES = "spoof_isolation_policy_packages";
     }
 
     /**
