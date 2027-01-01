@@ -591,7 +591,10 @@ public class StageTaskListener implements ShellTaskOrganizer.TaskListener {
                 newParent,
                 null /* windowingModes */,
                 null /* activityTypes */,
-                toTop);
+                toTop,
+                false /* reparentTopOnly */,
+                // A task that was a floating window before is not one again after the split
+                true /* clearWindowingMode */);
         return true;
     }
 
