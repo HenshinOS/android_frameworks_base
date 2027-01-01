@@ -58,4 +58,9 @@ interface IRecentTasks {
     oneway void startRecentsTransition(in PendingIntent intent, in Intent fillIn, in Bundle options,
                     in @nullable WindowContainerTransaction wct, IApplicationThread appThread,
                     IRecentsAnimationRunner listener) = 5;
+
+    /**
+     * Tells whether the recent apps are shown, over which no window floats.
+     */
+    oneway void setOverviewShown(boolean isShown) = 6;
 }

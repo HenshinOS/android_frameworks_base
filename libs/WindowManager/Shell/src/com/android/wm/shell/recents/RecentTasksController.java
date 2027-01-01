@@ -74,6 +74,8 @@ import com.android.wm.shell.sysui.ShellController;
 import com.android.wm.shell.sysui.ShellInit;
 import com.android.wm.shell.sysui.UserChangeListener;
 
+import com.henshin.form.FormController;
+
 import java.io.PrintWriter;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -1166,6 +1168,12 @@ public class RecentTasksController implements TaskStackListenerCallback,
             executeRemoteCallWithTaskPermission(mController, "startRecentsTransition",
                     (controller) -> controller.mTransitionHandler.startRecentsTransition(
                             intent, fillIn, options, wct, appThread, listener));
+        }
+
+        @Override
+        public void setOverviewShown(boolean isShown) {
+            executeRemoteCallWithTaskPermission(mController, "setOverviewShown",
+                    (controller) -> FormController.setVeiled(isShown));
         }
     }
 }
