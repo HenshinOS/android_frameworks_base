@@ -16,6 +16,7 @@
 
 package com.android.systemui.shared.system;
 
+import android.graphics.RectF;
 import android.os.RemoteException;
 import android.util.Log;
 import android.view.RemoteAnimationTarget;
@@ -113,6 +114,17 @@ public class RecentsAnimationControllerCompat {
             mAnimationController.detachNavigationBarFromApp(moveHomeToTop);
         } catch (RemoteException e) {
             Log.e(TAG, "Failed to detach the navigation bar from app", e);
+        }
+    }
+
+    /**
+     * @see IRecentsAnimationController#floatOnFinish
+     */
+    public void floatOnFinish(int taskId, RectF seen) {
+        try {
+            mAnimationController.floatOnFinish(taskId, seen);
+        } catch (RemoteException e) {
+            Log.e(TAG, "Failed to make a floating window", e);
         }
     }
 }

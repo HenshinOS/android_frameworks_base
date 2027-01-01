@@ -17,6 +17,7 @@
 package com.android.wm.shell.recents;
 
 import android.graphics.GraphicBuffer;
+import android.graphics.RectF;
 import android.view.IRemoteAnimationFinishedCallback;
 import android.view.RemoteAnimationTarget;
 import android.view.SurfaceControl;
@@ -98,4 +99,10 @@ interface IRecentsAnimationController {
      */
     oneway void handOffAnimation(in RemoteAnimationTarget[] targets,
                     in WindowAnimationState[] states);
+
+    /**
+     * Makes a floating window of a task that is part of the animation, once that finishes to home.
+     * The window goes on from {@param seen}, where the task is on the display by then.
+     */
+    void floatOnFinish(int taskId, in RectF seen);
 }

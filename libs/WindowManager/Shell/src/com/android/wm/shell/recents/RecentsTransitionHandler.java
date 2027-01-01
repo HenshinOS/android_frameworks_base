@@ -57,6 +57,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.graphics.Color;
 import android.graphics.Rect;
+import android.graphics.RectF;
 import android.os.Binder;
 import android.os.Bundle;
 import android.os.IBinder;
@@ -466,6 +467,10 @@ public class RecentsTransitionHandler implements Transitions.TransitionHandler,
 
         private WindowContainerToken mPipTask = null;
         private int mPipTaskId = -1;
+
+        /** The task that floats once this finishes, and where it is seen by then. */
+        private int mFloatTaskId = -1;
+        private RectF mFloatFrom = null;
         private WindowContainerToken mRecentsTask = null;
         private int mRecentsTaskId = -1;
         private TransitionInfo mInfo = null;
@@ -687,6 +692,8 @@ public class RecentsTransitionHandler implements Transitions.TransitionHandler,
             mTransition = null;
             mPendingPauseSnapshotsForCancel = null;
             mPipTaskId = -1;
+            mFloatTaskId = -1;
+            mFloatFrom = null;
             mPipTask = null;
             mPipTransaction = null;
             mPendingRunnerFinishCb = null;
@@ -1675,6 +1682,15 @@ public class RecentsTransitionHandler implements Transitions.TransitionHandler,
         }
 
         @Override
+        public void floatOnFinish(int taskId, RectF seen) {
+            mExecutor.execute(() -> {
+                if (mFinishCB == null) return;
+                mFloatTaskId = taskId;
+                mFloatFrom = seen;
+            });
+        }
+
+        @Override
         @SuppressLint("NewApi")
         public void finish(boolean toHome, boolean sendUserLeaveHint, IResultReceiver finishCb) {
             mExecutor.execute(() -> finishInner(toHome, sendUserLeaveHint, finishCb,
@@ -1838,9 +1854,14 @@ public class RecentsTransitionHandler implements Transitions.TransitionHandler,
                 }
                 ProtoLog.v(ShellProtoLogGroup.WM_SHELL_RECENTS_TRANSITION, "  normal finish");
                 // The general case: committing to recents, going home, or switching tasks.
-                cleanUpTasksOnFinish(wct, t, sendUserLeaveHint);
+                // The window has to be on its way before this is over, or else the app is stopped
+                final TaskState floating = toHome ? startFloating() : null;
+                cleanUpTasksOnFinish(wct, t, sendUserLeaveHint && floating == null);
+                if (floating != null) {
+                    FormController.holdAt(t, floating.mTaskSurface, mFloatFrom);
+                }
 
-                if (mPipTransaction != null && sendUserLeaveHint) {
+                if (mPipTransaction != null && sendUserLeaveHint && floating == null) {
                     SurfaceControl pipLeash = null;
                     TransitionInfo.Change pipChange = null;
                     if (mPipTask != null) {
@@ -1954,6 +1975,20 @@ public class RecentsTransitionHandler implements Transitions.TransitionHandler,
                 mPendingFinishTransaction = t;
                 onFinishInner(null /* wct */);
             }
+        }
+
+        /** Starts to make a window of the task for which {@link #floatOnFinish} was called. */
+        @Nullable
+        private TaskState startFloating() {
+            if (mFloatTaskId == -1 || mPausingTasks == null) return null;
+            for (int i = 0; i < mPausingTasks.size(); ++i) {
+                final TaskState task = mPausingTasks.get(i);
+                if (task.mTaskInfo != null && task.mTaskInfo.taskId == mFloatTaskId) {
+                    return FormController.floatFrom(task.mTaskInfo, task.mTaskSurface, mFloatFrom)
+                            ? task : null;
+                }
+            }
+            return null;
         }
 
         /**
