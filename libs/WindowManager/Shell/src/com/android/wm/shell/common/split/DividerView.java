@@ -21,7 +21,6 @@ import static android.view.PointerIcon.TYPE_VERTICAL_DOUBLE_ARROW;
 
 import static com.android.internal.config.sysui.SystemUiDeviceConfigFlags.CURSOR_HOVER_STATES_ENABLED;
 import static com.android.wm.shell.common.split.DividerSnapAlgorithm.SNAP_FLEXIBLE_HYBRID;
-import static com.android.wm.shell.shared.split.SplitScreenConstants.snapPositionToUIString;
 
 import android.animation.Animator;
 import android.animation.AnimatorListenerAdapter;
@@ -29,6 +28,7 @@ import android.animation.ObjectAnimator;
 import android.content.Context;
 import android.content.res.Resources;
 import android.graphics.Canvas;
+import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.Rect;
 import android.os.Bundle;
@@ -57,10 +57,6 @@ import androidx.annotation.Nullable;
 
 import com.android.internal.annotations.VisibleForTesting;
 import com.android.internal.protolog.ProtoLog;
-import com.android.mechanics.spec.InputDirection;
-import com.android.mechanics.view.DistanceGestureContext;
-import com.android.mechanics.view.ViewMotionValue;
-import com.android.wm.shell.Flags;
 import com.android.wm.shell.R;
 import com.android.wm.shell.common.split.DividerSnapAlgorithm.SnapTarget;
 import com.android.wm.shell.protolog.ShellProtoLogGroup;
@@ -68,8 +64,7 @@ import com.android.wm.shell.shared.animation.Interpolators;
 import com.android.wm.shell.shared.desktopmode.DesktopState;
 
 import com.google.android.msdl.data.model.MSDLToken;
-
-import java.util.Objects;
+import com.henshin.form.SplitCapsule;
 
 /**
  * Divider for multi window splits.
@@ -77,7 +72,6 @@ import java.util.Objects;
 public class DividerView extends FrameLayout implements View.OnTouchListener {
     public static final long TOUCH_ANIMATION_DURATION = 150;
     public static final long TOUCH_RELEASE_ANIMATION_DURATION = 200;
-    private static final boolean SHOW_DRAG_TOOLTIP = false;
 
     private final Paint mPaint = new Paint();
     private final Rect mBackgroundRect = new Rect();
@@ -88,14 +82,12 @@ public class DividerView extends FrameLayout implements View.OnTouchListener {
     private SurfaceControlViewHost mViewHost;
     private DividerHandleView mHandle;
     private DividerRoundedCorner mCorners;
-    /** A tooltip view that appears to educate users about split screen breakpoints. */
-    private DividerTooltip mTooltip;
     private int mTouchElevation;
 
     private VelocityTracker mVelocityTracker;
     private boolean mMoving;
     private int mStartPos;
-    private GestureDetector mDoubleTapDetector;
+    private GestureDetector mTapDetector;
     private boolean mInteractive;
     private boolean mHideHandle;
     private boolean mSetTouchRegion = true;
@@ -103,20 +95,8 @@ public class DividerView extends FrameLayout implements View.OnTouchListener {
     private int mHandleRegionWidth;
     private int mHandleRegionHeight;
 
-    // Calculation classes for "magnetic snap" user-controlled movement
-    private DistanceGestureContext mDistanceGestureContext;
-    private ViewMotionValue mViewMotionValue;
-    /**
-     * The @SnapPosition where the user started dragging from. Assigned at the beginning of a drag
-     * and set back to null once the drag ends.
-     */
-    @Nullable private Integer mDragStartingSnapPosition;
-    /**
-     * When the divider is dragged out of the starting region {@link #mDragStartingSnapPosition}
-     * for the first time, this is flipped to true. Used for tooltip logic.
-     */
-    private boolean mDraggedOutOfStartingRegion = false;
-    @Nullable private Integer mLastHoveredOverSnapPosition;
+    /** The place where the divider would go if it was let go now. */
+    private int mNearestSnapPosition;
 
     /**
      * This is not the visible bounds you see on screen, but the actual behind-the-scenes window
@@ -126,7 +106,43 @@ public class DividerView extends FrameLayout implements View.OnTouchListener {
     private final Rect mTempRect = new Rect();
     private FrameLayout mDividerBar;
 
-    private DividerResizeMenu mResizeMenu;
+    private SplitCapsule mCapsule;
+
+    private final SplitCapsule.Actions mActions = new SplitCapsule.Actions() {
+        @Override
+        public void onSwap() {
+            mSplitLayout.onDoubleTappedDivider();
+        }
+
+        @Override
+        public void onEven() {
+            goTo(mSplitLayout.mDividerSnapAlgorithm.getMiddleTarget());
+        }
+
+        @Override
+        public boolean isEven() {
+            final int middle = mSplitLayout.mDividerSnapAlgorithm.getMiddleTarget().position;
+            return Math.abs(mSplitLayout.getDividerPosition() - middle) <= mTouchSlop;
+        }
+
+        @Override
+        public void onEnd() {
+            goTo(mSplitLayout.mDividerSnapAlgorithm.getDismissEndTarget());
+        }
+
+        @Override
+        public void onRegionChanged() {
+            mSetTouchRegion = true;
+            requestLayout();
+        }
+
+        private void goTo(SnapTarget target) {
+            final int position = mSplitLayout.getDividerPosition();
+            if (position != target.position) {
+                mSplitLayout.snapToTarget(position, target, 0 /* velocity */);
+            }
+        }
+    };
 
     static final Property<DividerView, Integer> DIVIDER_HEIGHT_PROPERTY =
             new Property<DividerView, Integer>(Integer.class, "height") {
@@ -320,7 +336,6 @@ public class DividerView extends FrameLayout implements View.OnTouchListener {
         final boolean isLeftRightSplit = mSplitLayout.isLeftRightSplit();
         mHandle.setIsLeftRightSplit(isLeftRightSplit);
         mCorners.setIsLeftRightSplit(isLeftRightSplit);
-        mTooltip.setIsLeftRightSplit(isLeftRightSplit);
 
         FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) mDividerBar.getLayoutParams();
         lp.gravity = isLeftRightSplit ? Gravity.TOP : Gravity.CENTER;
@@ -335,13 +350,7 @@ public class DividerView extends FrameLayout implements View.OnTouchListener {
                         ? R.dimen.desktop_mode_portrait_split_divider_handle_region_height
                         : R.dimen.split_divider_handle_region_height);
 
-        if (mResizeMenu != null) {
-            mResizeMenu.setup(mSplitLayout, () -> {
-                mSetTouchRegion = true;
-                requestLayout();
-                return null;
-            });
-        }
+        mCapsule.setup(isLeftRightSplit, mActions);
     }
 
     void onInsetsChanged(InsetsState insetsState, boolean animate) {
@@ -383,19 +392,20 @@ public class DividerView extends FrameLayout implements View.OnTouchListener {
         mDividerBar = findViewById(R.id.divider_bar);
         mHandle = findViewById(R.id.docked_divider_handle);
         mCorners = findViewById(R.id.docked_divider_rounded_corner);
-        mTooltip = findViewById(R.id.docked_divider_tooltip);
         setClipChildren(false);
         setClipToPadding(false);
         mDividerBar.setClipChildren(false);
         mDividerBar.setClipToPadding(false);
 
-        mResizeMenu = new DividerResizeMenu(getContext());
-        mDividerBar.addView(mResizeMenu, new FrameLayout.LayoutParams(
+        // It draws the handle as well, which is only there to be touched
+        mHandle.setColor(Color.TRANSPARENT, false /* invalidateView */);
+        mCapsule = new SplitCapsule(getContext());
+        mDividerBar.addView(mCapsule, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
         mTouchElevation = getResources().getDimensionPixelSize(
                 R.dimen.docked_stack_divider_lift_elevation);
-        mDoubleTapDetector = new GestureDetector(getContext(), new DoubleTapListener());
+        mTapDetector = new GestureDetector(getContext(), new TapListener());
         mInteractive = true;
         mHideHandle = false;
         setOnTouchListener(this);
@@ -409,24 +419,14 @@ public class DividerView extends FrameLayout implements View.OnTouchListener {
     @Override
     protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
         super.onLayout(changed, left, top, right, bottom);
-        if (mResizeMenu != null && mResizeMenu.isShowing()) {
-            mResizeMenu.updateButtons();
-        }
         Resources resources = getResources();
         if (mSetTouchRegion) {
             int width = mHandleRegionWidth;
             int height = mHandleRegionHeight;
 
-            if (mResizeMenu != null && mResizeMenu.isShowing()) {
-                int btnSize = resources.getDimensionPixelSize(R.dimen.split_divider_button_size);
-                int gap = resources.getDimensionPixelSize(R.dimen.split_divider_button_margin);
-                if (mSplitLayout.isLeftRightSplit()) {
-                    height = Math.max(height, btnSize);
-                    width += 2 * (btnSize + gap);
-                } else {
-                    width = Math.max(width, btnSize);
-                    height += 2 * (btnSize + gap);
-                }
+            if (mCapsule.isOpen()) {
+                width = Math.max(width, mCapsule.getOpenWidth());
+                height = Math.max(height, mCapsule.getOpenHeight());
             }
 
             int startX = (getWidth() - width) / 2;
@@ -460,19 +460,7 @@ public class DividerView extends FrameLayout implements View.OnTouchListener {
             return false;
         }
 
-        if (mResizeMenu != null && mResizeMenu.isShowing()) {
-            float x = event.getX();
-            float y = event.getY();
-            if (mResizeMenu.isTouchInside(x, y) || isTouchInView(mHandle, x, y)) {
-                // Let the touch proceed to buttons
-            } else {
-                hideButtons();
-                // Return false so the touch can pass through to apps underneath
-                return false;
-            }
-        }
-
-        mDoubleTapDetector.onTouchEvent(event);
+        mTapDetector.onTouchEvent(event);
 
         // Convert to use screen-based coordinates to prevent lost track of motion events while
         // moving divider bar and calculating dragging velocity.
@@ -496,6 +484,7 @@ public class DividerView extends FrameLayout implements View.OnTouchListener {
                 setTouching();
                 mStartPos = touchPos;
                 mMoving = false;
+                mNearestSnapPosition = mSplitLayout.calculateCurrentSnapPosition();
                 mSplitLayout.onStartDragging();
                 break;
             case MotionEvent.ACTION_MOVE:
@@ -505,18 +494,12 @@ public class DividerView extends FrameLayout implements View.OnTouchListener {
                     mStartPos = touchPos;
                     mMoving = true;
                     hideButtons();
-                    if (Flags.enableFlexibleTwoAppSplit()) {
-                        initSnapOnMove(displacement, isLeftRightSplit);
-                    }
                 }
                 if (mMoving) {
                     final int position = mSplitLayout.getDividerPosition() + touchPos - mStartPos;
                     mLastDraggingPosition = position;
-                    if (Flags.enableFlexibleTwoAppSplit()) {
-                        updateMagneticSnapCalculation(position);
-                    } else {
-                        placeDivider(position);
-                    }
+                    placeDivider(position);
+                    tellNearest(position);
                 }
                 break;
             case MotionEvent.ACTION_UP:
@@ -534,12 +517,8 @@ public class DividerView extends FrameLayout implements View.OnTouchListener {
                     final SnapTarget snapTarget =
                             mSplitLayout.findSnapTarget(position, velocity,
                                     false /* hardDismiss */);
-                    mSplitLayout.snapToTarget(position, snapTarget);
+                    mSplitLayout.snapToTarget(position, snapTarget, velocity);
                     mMoving = false;
-                }
-
-                if (Flags.enableFlexibleTwoAppSplit()) {
-                    cleanUpMagneticSnapFramework();
                 }
 
                 if (mVelocityTracker != null) {
@@ -552,21 +531,8 @@ public class DividerView extends FrameLayout implements View.OnTouchListener {
         return true;
     }
 
-    /** Toggles the visibility of the accessibility resize menu buttons. */
-    private void toggleButtons() {
-        if (mResizeMenu != null) {
-            if (mResizeMenu.isShowing()) {
-                mResizeMenu.hide();
-            } else {
-                mResizeMenu.show();
-            }
-        }
-    }
-
     private void hideButtons() {
-        if (mResizeMenu != null) {
-            mResizeMenu.hide();
-        }
+        mCapsule.hide();
     }
 
     @Override
@@ -582,119 +548,22 @@ public class DividerView extends FrameLayout implements View.OnTouchListener {
         mSplitLayout.getHapticPlayer().playToken(MSDLToken.SWIPE_THRESHOLD_INDICATOR, null);
     }
 
-    private boolean isTouchInView(View view, float x, float y) {
-        if (view == null || view.getVisibility() != VISIBLE) return false;
-        view.getGlobalVisibleRect(mTempRect);
-        return mTempRect.contains((int) x, (int) y);
-    }
-
-    private void showTooltip(String tooltipText) {
-        mTooltip.setText(tooltipText);
-        if (mTooltip.getVisibility() == VISIBLE) {
-            return;
-        }
-        mTooltip.setVisibility(VISIBLE);
-        mTooltip.setAlpha(1f);
-    }
-
-    private void hideTooltip() {
-        if (mTooltip.getVisibility() == GONE) {
-            return;
-        }
-        mTooltip.setAlpha(0f);
-        mTooltip.setVisibility(GONE);
-    }
-
     /** Updates the position of the divider. */
     private void placeDivider(int position) {
         mSplitLayout.updateDividerBounds(position, true /* shouldUseParallaxEffect */);
     }
 
-    /** Performs snapping and haptic clicks based on current divider displacement. */
-    private void initSnapOnMove(int displacement, boolean isLeftRightSplit) {
-        // Move gesture is confirmed, create framework for magnetic snap
-        InputDirection direction =
-                displacement > 0 ? InputDirection.Max : InputDirection.Min;
-        mDistanceGestureContext = DistanceGestureContext.create(mContext, mStartPos,
-                direction);
-        mViewMotionValue = new ViewMotionValue(mStartPos,
-                mDistanceGestureContext,
-                mSplitLayout.mDividerSnapAlgorithm.getMotionSpec(getResources()),
-                "dividerView::pos" /* label */);
-        mLastHoveredOverSnapPosition = mSplitLayout.calculateCurrentSnapPosition();
-        // Set a "starting region" in which we don't want to show the tooltip yet.
-        mDragStartingSnapPosition = mSplitLayout.calculateCurrentSnapPosition();
-        mViewMotionValue.addUpdateCallback(viewMotionValue -> {
-            int snappedPosition = (int) viewMotionValue.getOutput();
-            // Whenever MotionValue updates (from user moving the divider):
-            // - Place divider in its new position
-            placeDivider(snappedPosition);
-            // - Play a haptic if entering a magnetic zone
-            Integer currentlyHoveredOverSnapZone = viewMotionValue.get(
-                    MagneticDividerUtils.getSNAP_POSITION_KEY());
-
-            boolean changedSnapPosition = !Objects.equals(
-                    currentlyHoveredOverSnapZone, mLastHoveredOverSnapPosition);
-            if (currentlyHoveredOverSnapZone != null && changedSnapPosition) {
-                playHapticClick();
-            }
-            // - Update the last-hovered-over snap zone
-            mLastHoveredOverSnapPosition = currentlyHoveredOverSnapZone;
-            // - Update tooltip state if needed
-            if (SHOW_DRAG_TOOLTIP) {
-                // - Update internal state for closest snap position (i.e. where the
-                // user will end up if drag is released)
-                final float velocity = isLeftRightSplit
-                        ? mVelocityTracker.getXVelocity()
-                        : mVelocityTracker.getYVelocity();
-                int closestSnapPosition = mSplitLayout
-                        .findSnapTarget(snappedPosition,
-                                velocity, false /* hardDismiss */)
-                        .snapPosition;
-                // If we are still in the starting zone, wait until the user drags
-                // to a point where the closest snap position is a different one.
-                if (!mDraggedOutOfStartingRegion
-                        && closestSnapPosition != mDragStartingSnapPosition) {
-                    mDraggedOutOfStartingRegion = true;
-                }
-                // Afterwards, always show the tooltip, updating to reflect the
-                // nearest snap point.
-                if (mDraggedOutOfStartingRegion) {
-                    showTooltip(snapPositionToUIString(closestSnapPosition));
-                }
-            }
-        });
-    }
-
-    /**
-     * Sends a position update to the magnetic snap framework, allowing a calculation to occur. The
-     * position of the divider will be updated.
-     * @param position The current position of the user's finger.
-     */
-    private void updateMagneticSnapCalculation(int position) {
-        if (mDistanceGestureContext != null) {
-            mDistanceGestureContext.setDragOffset(position);
-        }
-        if (mViewMotionValue != null) {
-            mViewMotionValue.setInput(position);
-        }
-    }
-
-    /** Cleans up the magnetic snap framework after the drag gesture completes. */
-    private void cleanUpMagneticSnapFramework() {
-        if (mViewMotionValue != null) {
-            mViewMotionValue.dispose();
-        }
-        mDistanceGestureContext = null;
-        mViewMotionValue = null;
-        mLastHoveredOverSnapPosition = null;
-        mDragStartingSnapPosition = null;
-        mDraggedOutOfStartingRegion = false;
-        hideTooltip();
+    /** Lets the user feel when another place becomes the one where the divider would go. */
+    private void tellNearest(int position) {
+        final int nearest = mSplitLayout.findSnapTarget(position, 0 /* velocity */,
+                false /* hardDismiss */).snapPosition;
+        if (nearest == mNearestSnapPosition) return;
+        mNearestSnapPosition = nearest;
+        playHapticClick();
     }
 
     private void setTouching() {
-        mHandle.setTouching(true, true);
+        mCapsule.setHeld(true);
         // Lift handle as well so it doesn't get behind the background, even though it doesn't
         // cast shadow.
         mHandle.animate()
@@ -705,7 +574,7 @@ public class DividerView extends FrameLayout implements View.OnTouchListener {
     }
 
     private void releaseTouching() {
-        mHandle.setTouching(false, true);
+        mCapsule.setHeld(false);
         mHandle.animate()
                 .setInterpolator(Interpolators.FAST_OUT_SLOW_IN)
                 .setDuration(TOUCH_RELEASE_ANIMATION_DURATION)
@@ -780,7 +649,9 @@ public class DividerView extends FrameLayout implements View.OnTouchListener {
             mMoving = false;
         }
         releaseTouching();
-        mHandle.setVisibility(!mInteractive && mHideHandle ? View.INVISIBLE : View.VISIBLE);
+        final int visibility = !mInteractive && mHideHandle ? View.INVISIBLE : View.VISIBLE;
+        mHandle.setVisibility(visibility);
+        mCapsule.setVisibility(visibility);
     }
 
     boolean isInteractive() {
@@ -796,28 +667,14 @@ public class DividerView extends FrameLayout implements View.OnTouchListener {
         return mMoving;
     }
 
-    private class DoubleTapListener extends GestureDetector.SimpleOnGestureListener {
-
+    private class TapListener extends GestureDetector.SimpleOnGestureListener {
+        // The buttons have the swap as well, so a tap need not wait for a second one
         @Override
-        public boolean onSingleTapConfirmed(@NonNull MotionEvent e) {
+        public boolean onSingleTapUp(@NonNull MotionEvent e) {
             if (!mMoving) {
-                toggleButtons();
+                mCapsule.toggle();
             }
             return true;
-        }
-
-        @Override
-        public boolean onDoubleTapEvent(@NonNull MotionEvent e) {
-            // User could have started double tap and then dragged before letting go. Skip the
-            // swap if so
-            if (!mMoving && e.getAction() == MotionEvent.ACTION_UP) {
-                if (mSplitLayout != null) {
-                    hideButtons();
-                    mSplitLayout.onDoubleTappedDivider();
-                }
-                return true;
-            }
-            return false;
         }
     }
 }

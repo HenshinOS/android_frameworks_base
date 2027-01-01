@@ -95,6 +95,7 @@ import com.android.wm.shell.splitscreen.SplitStatusBarHider;
 import com.android.wm.shell.splitscreen.StageTaskListener;
 
 import com.google.android.msdl.domain.MSDLPlayer;
+import com.henshin.form.SplitWay;
 
 import java.io.PrintWriter;
 import java.util.ArrayList;
@@ -918,6 +919,18 @@ public final class SplitLayout implements DisplayInsetsController.OnInsetsChange
     public void snapToTarget(int currentPosition, SnapTarget snapTarget) {
         snapToTarget(currentPosition, snapTarget, FLING_RESIZE_DURATION,
                 FAST_OUT_SLOW_IN);
+    }
+
+    /**
+     * Same as {@link #snapToTarget(int, SnapTarget, int, Interpolator)}, going on with the velocity
+     * that the finger gave the divider.
+     */
+    void snapToTarget(int currentPosition, SnapTarget snapTarget, float velocity) {
+        final boolean isLeaving = snapTarget.snapPosition == SNAP_TO_START_AND_DISMISS
+                || snapTarget.snapPosition == SNAP_TO_END_AND_DISMISS;
+        final SplitWay way = new SplitWay(snapTarget.position - currentPosition, velocity,
+                isLeaving);
+        snapToTarget(currentPosition, snapTarget, (int) way.getDuration(), way);
     }
 
     void onStartDragging() {
