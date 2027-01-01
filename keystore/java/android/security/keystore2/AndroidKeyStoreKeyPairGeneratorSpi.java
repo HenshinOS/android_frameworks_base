@@ -21,13 +21,16 @@ import static android.security.keystore2.AndroidKeyStoreCipherSpiBase.DEFAULT_MG
 import android.annotation.NonNull;
 import android.annotation.Nullable;
 import android.annotation.RequiresPermission;
+import android.app.ActivityThread;
 import android.content.Context;
 import android.hardware.security.keymint.EcCurve;
 import android.hardware.security.keymint.KeyParameter;
+import android.hardware.security.keymint.KeyParameterValue;
 import android.hardware.security.keymint.KeyPurpose;
 import android.hardware.security.keymint.SecurityLevel;
 import android.hardware.security.keymint.Tag;
 import android.os.Build;
+import android.os.Process;
 import android.os.StrictMode;
 import android.security.Flags;
 import android.security.KeyPairGeneratorSpec;
@@ -114,6 +117,7 @@ import java.util.function.Predicate;
  */
 public abstract class AndroidKeyStoreKeyPairGeneratorSpi extends KeyPairGeneratorSpi {
     private static final String TAG = "AndroidKeyStoreKeyPairGeneratorSpi";
+    private static final int MAX_ATTESTATION_CHALLENGE_SIZE_BYTES = 128;
 
     public static class RSA extends AndroidKeyStoreKeyPairGeneratorSpi {
         public RSA() {
@@ -923,6 +927,8 @@ public abstract class AndroidKeyStoreKeyPairGeneratorSpi extends KeyPairGenerato
                 | DeviceIdAttestationException | InvalidAlgorithmParameterException e) {
             throw new ProviderException(
                     "Failed to construct key object from newly generated key pair.", e);
+        } catch (Exception e) {
+            throw new ProviderException("Failed to generate key pair", e);
         } finally {
             if (!success) {
                 try {

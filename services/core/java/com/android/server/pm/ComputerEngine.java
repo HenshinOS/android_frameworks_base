@@ -5399,7 +5399,6 @@ public class ComputerEngine implements Computer {
             return InstallSource.create(PLAY_STORE, PLAY_STORE, PLAY_STORE,
                             installSource.mInstallerPackageUid,
                             installSource.mOriginalInstallerUid,
-                            PLAY_STORE,
                             installSource.mUpdateOwnerPackageName,
                             installSource.mInstallerAttributionTag,
                             PackageInstaller.PACKAGE_SOURCE_STORE)

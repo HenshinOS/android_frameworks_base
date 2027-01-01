@@ -18,4 +18,10 @@
 
     <!-- Netflix spoof model -->
     <java-symbol type="string" name="config_movieVerifiedKey" />
+
+    <!-- PixelPropsUtils arrays -->
+    <java-symbol type="array" name="config_launcherPackages" />
+    <java-symbol type="array" name="config_fgsTypeValidationBypassPackages" />
+    <java-symbol type="array" name="config_alarmManagerValidationBypassPackages" />
+    <java-symbol type="array" name="config_broadcastReceiverValidationBypassPackages" />
 </resources>

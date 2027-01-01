@@ -14366,6 +14366,10 @@ public final class Settings {
 
         /** @hide */
         @Readable
+        public static final String PI_PP_SPOOF = "pi_pp_spoof";
+
+        /** @hide */
+        @Readable
         public static final String PI_VENDING_SPOOF = "pi_vending_spoof";
 
         /** @hide */
