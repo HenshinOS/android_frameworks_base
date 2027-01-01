@@ -94,6 +94,7 @@ android_library {
     srcs: [
         // TODO(b/168581922) protologtool do not support kotlin(*.kt)
         ":wm_shell-sources-kt",
+        ":henshin_form-sources-kt",
         ":wm_shell_protolog_src",
         "src/com/android/wm/shell/EventLogTags.logtags",
     ],
@@ -126,6 +127,7 @@ java_defaults {
         "WindowManager-Shell-shared",
         "WindowManager-Shell-aidls",
         "WindowManager-Shell-Pip",
+        "HenshinFormRes",
         "wm_shell_protolog-groups",
         "am_flags_lib",
         "androidx-constraintlayout_constraintlayout",
@@ -187,6 +189,7 @@ android_library {
     defaults: ["WindowManager-Shell-defaults"],
     srcs: [
         ":wm_shell-sources-kt",
+        ":henshin_form-sources-kt",
         ":wm_shell-sources",
         "src/com/android/wm/shell/EventLogTags.logtags",
     ],

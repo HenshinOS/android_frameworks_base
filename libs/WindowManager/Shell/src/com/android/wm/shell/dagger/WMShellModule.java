@@ -244,6 +244,8 @@ import com.android.wm.shell.windowdecor.viewholder.AppHandleNotifier;
 
 import com.google.android.msdl.domain.MSDLPlayer;
 
+import com.henshin.form.FormController;
+
 import dagger.Binds;
 import dagger.Lazy;
 import dagger.Module;
@@ -294,6 +296,7 @@ public abstract class WMShellModule {
             IWindowManager windowManager,
             ShellTaskOrganizer taskOrganizer,
             DisplayController displayController,
+            DisplayInsetsController displayInsetsController,
             SyncTransactionQueue syncQueue,
             Transitions transitions,
             RootTaskDisplayAreaOrganizer rootTaskDisplayAreaOrganizer,
@@ -303,27 +306,31 @@ public abstract class WMShellModule {
             DesktopState desktopState,
             DesktopConfig desktopConfig,
             InteractionJankMonitor interactionJankMonitor) {
-        if (desktopModeWindowDecorViewModel.isPresent()) {
-            return desktopModeWindowDecorViewModel.get();
-        }
-        return new CaptionWindowDecorViewModel(
-                context,
-                mainHandler,
-                mainExecutor,
-                bgExecutor,
-                mainChoreographer,
-                windowManager,
-                shellInit,
-                taskOrganizer,
-                displayController,
-                rootTaskDisplayAreaOrganizer,
-                syncQueue,
-                transitions,
-                focusTransitionObserver,
-                windowDecorViewHostSupplier,
-                desktopState,
-                desktopConfig,
-                interactionJankMonitor);
+        final WindowDecorViewModel base = desktopModeWindowDecorViewModel.isPresent()
+                ? desktopModeWindowDecorViewModel.get()
+                : new CaptionWindowDecorViewModel(
+                        context,
+                        mainHandler,
+                        mainExecutor,
+                        bgExecutor,
+                        mainChoreographer,
+                        windowManager,
+                        shellInit,
+                        taskOrganizer,
+                        displayController,
+                        rootTaskDisplayAreaOrganizer,
+                        syncQueue,
+                        transitions,
+                        focusTransitionObserver,
+                        windowDecorViewHostSupplier,
+                        desktopState,
+                        desktopConfig,
+                        interactionJankMonitor);
+        // The windows that float on the phone itself are drawn by Henshin Form
+        return new FormController(context, base, mainExecutor, bgExecutor, mainChoreographer,
+                shellInit, taskOrganizer, displayController, displayInsetsController,
+                rootTaskDisplayAreaOrganizer, transitions, windowDecorViewHostSupplier,
+                desktopState);
     }
 
     @WMSingleton

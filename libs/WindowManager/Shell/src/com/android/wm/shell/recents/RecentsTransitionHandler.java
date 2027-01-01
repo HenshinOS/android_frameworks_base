@@ -95,6 +95,8 @@ import com.android.wm.shell.sysui.ShellInit;
 import com.android.wm.shell.transition.HomeTransitionObserver;
 import com.android.wm.shell.transition.Transitions;
 
+import com.henshin.form.FormController;
+
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -1171,6 +1173,14 @@ public class RecentsTransitionHandler implements Transitions.TransitionHandler,
                         "[%d] RecentsController.merge: keyguard is locked", mInstanceId);
                 // We will not accept new changes if we are swiping over the keyguard.
                 refuseMerge(startT, () -> cancel("keyguard_locked") /* action */);
+                return;
+            }
+
+            if (FormController.isOnlyAboutRestingWindows(info)) {
+                // The floating windows stay where they are, over the recent apps. They are only
+                // part of this because the focus moved.
+                startT.apply();
+                finishCallback.onTransitionFinished(null /* wct */);
                 return;
             }
 
