@@ -6,6 +6,7 @@
 package com.android.systemui.henshin.glass
 
 import android.content.Context
+import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
@@ -15,18 +16,26 @@ import android.graphics.Path
 import android.graphics.Rect
 import android.graphics.RenderNode
 import android.graphics.Shader
+import android.os.UserHandle
+import android.provider.Settings
+import android.view.CrossWindowBlurListeners
 import android.view.View
 import android.view.ViewTreeObserver
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.graphics.Color as ComposeColor
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.dp
+import com.android.internal.graphics.drawable.BackgroundBlurDrawable
 import com.android.systemui.henshin.controls.GlassStyle
 import com.android.systemui.henshin.volume.HenshinGlass
+import com.android.systemui.henshin.volume.SolidColors
 import com.kyant.backdrop.effects.GlassRim
 import com.kyant.backdrop.effects.LensEffect
+import kotlin.math.roundToInt
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -117,6 +126,11 @@ object HenshinCards {
     @JvmStatic
     val isSolid: Boolean
         get() = appearance.isSolid
+
+    /** The current glass style configured for HenshinOS surfaces. */
+    @JvmStatic
+    val glassStyle: GlassStyle
+        get() = appearance.style
 
     private val place = MutableStateFlow<Place?>(null)
 
@@ -229,6 +243,43 @@ class HenshinCard(private val view: View) :
     private var ground = 0
     private val place = IntArray(2)
     private val drawnAt = IntArray(2)
+    private var isHeadsUp = false
+    private var hunBlur: BackgroundBlurDrawable? = null
+    private var hunBlurRadiusPx = -1
+    private var hunIntensity = HenshinGlass.DEFAULT_INTENSITY
+    private var hunSolidNight: Boolean? = null
+    private var hunSolidColors: SolidColors = SolidColors.Usual
+
+    fun setHeadsUp(headsUp: Boolean) {
+        if (isHeadsUp == headsUp) return
+        isHeadsUp = headsUp
+        if (headsUp) {
+            refreshHunSettings()
+        } else {
+            detachHunBlur()
+        }
+        view.invalidate()
+    }
+
+    private fun refreshHunSettings() {
+        val context = view.context
+        hunIntensity =
+            Settings.Secure.getIntForUser(
+                    context.contentResolver,
+                    GLASS_INTENSITY_KEY,
+                    HenshinGlass.DEFAULT_INTENSITY,
+                    UserHandle.USER_CURRENT,
+                )
+                .coerceIn(0, 100)
+        val isNight =
+            (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
+                Configuration.UI_MODE_NIGHT_YES
+        hunSolidNight = isNight
+        hunSolidColors = readSolidColors(context, isNight)
+    }
+
+    /** True when this card should render a floating heads-up surface while the shade is closed. */
+    fun canDrawHeadsUp(): Boolean = isHeadsUp && HenshinCards.isOn && HenshinCards.glass == null
 
     fun attach() {
         HenshinCards.add(this)
@@ -239,11 +290,46 @@ class HenshinCard(private val view: View) :
         HenshinCards.remove(this)
         view.viewTreeObserver.removeOnPreDrawListener(this)
         node.discardDisplayList()
+        detachHunBlur()
     }
 
-    override fun onGlassChange() = view.invalidate()
+    override fun onGlassChange() {
+        if (HenshinCards.glass != null) detachHunBlur()
+        view.invalidate()
+    }
 
-    override fun onStyleChange() = view.invalidate()
+    override fun onStyleChange() {
+        if (!HenshinCards.isOn || HenshinCards.isSolid) detachHunBlur()
+        if (isHeadsUp) refreshHunSettings()
+        view.invalidate()
+    }
+
+    private fun detachHunBlur() {
+        hunBlur?.setVisible(false, false)
+        hunBlur = null
+        hunBlurRadiusPx = -1
+    }
+
+    private fun ensureHunBlur(radiusPx: Int): BackgroundBlurDrawable? {
+        if (radiusPx <= 0 || !view.isAttachedToWindow) {
+            detachHunBlur()
+            return null
+        }
+        val existing = hunBlur
+        if (existing != null) {
+            if (hunBlurRadiusPx != radiusPx) {
+                existing.setBlurRadius(radiusPx)
+                hunBlurRadiusPx = radiusPx
+            }
+            return existing
+        }
+        return view.viewRootImpl?.createBackgroundBlurDrawable()?.apply {
+            setBlurRadius(radiusPx)
+            setVisible(true, false)
+            hunBlur = this
+            hunBlurRadiusPx = radiusPx
+        }
+    }
 
     /** The card moves over the screen without being drawn anew, but not what is seen through it. */
     override fun onPreDraw(): Boolean {
@@ -259,10 +345,20 @@ class HenshinCard(private val view: View) :
      */
     fun draw(canvas: Canvas, bounds: Rect, radii: FloatArray, color: Int): Boolean {
         val glass = HenshinCards.glass
-        if (glass == null || !canvas.isHardwareAccelerated || bounds.isEmpty) {
+        if (!canvas.isHardwareAccelerated || bounds.isEmpty) {
             if (node.hasDisplayList()) node.discardDisplayList()
+            detachHunBlur()
             return false
         }
+        if (glass == null) {
+            if (node.hasDisplayList()) node.discardDisplayList()
+            if (isHeadsUp && HenshinCards.isOn) {
+                return drawFloatingHeadsUp(canvas, bounds, radii, color)
+            }
+            detachHunBlur()
+            return false
+        }
+        detachHunBlur()
         // The lens knows one radius. The path has those of both ends.
         val radius = maxOf(radii.first(), radii.last())
         val style = glass.style
@@ -360,7 +456,140 @@ class HenshinCard(private val view: View) :
         node.endRecording()
     }
 
+    /**
+     * Renders a floating heads-up notification card using a live [BackgroundBlurDrawable] (or
+     * opaque wallpaper-based surface in Solid Mode) when no shade/lockscreen glass snapshot exists.
+     */
+    private fun drawFloatingHeadsUp(
+        canvas: Canvas,
+        bounds: Rect,
+        radii: FloatArray,
+        color: Int,
+    ): Boolean {
+        val context = view.context
+        val isNight =
+            (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
+                Configuration.UI_MODE_NIGHT_YES
+        val isSolid = HenshinCards.isSolid
+        val style = HenshinCards.glassStyle
+        if (hunSolidNight != isNight) {
+            hunSolidNight = isNight
+            hunSolidColors = readSolidColors(context, isNight)
+        }
+        val intensity = hunIntensity
+        val isBlurSupported =
+            try {
+                CrossWindowBlurListeners.getInstance().isCrossWindowBlurEnabled()
+            } catch (_: Throwable) {
+                false
+            }
+        val useBlur = isBlurSupported && !isSolid
+        val solidColors = hunSolidColors
+        val hunGlass =
+            HenshinGlass.of(
+                isNight = isNight,
+                isBlurred = useBlur,
+                intensity = intensity,
+                corner = HenshinGlass.corner(style.corner),
+                isSolid = isSolid,
+                style = style,
+                solid = solidColors,
+            )
+
+        val blurRadiusDp =
+            if (style.isClear) maxOf(style.blur, HenshinGlass.TEXT_BLUR.value) else style.blur
+        val blurPx = if (useBlur) (blurRadiusDp * density).roundToInt().coerceAtLeast(0) else 0
+        val blur = if (useBlur) ensureHunBlur(blurPx) else null.also { detachHunBlur() }
+
+        val topRadius = radii.first()
+        val bottomRadius = radii.last()
+        val maxRadius = maxOf(topRadius, bottomRadius)
+        val styleChanged = style != cardStyle || isNight != night || isSolid != solid
+        val edges =
+            if (styleChanged || this.edges == null) style.cardEdgeColors(isNight, isSolid)
+            else this.edges
+        if (bounds != this.bounds || maxRadius != this.radius || styleChanged) {
+            this.bounds.set(bounds)
+            this.radius = maxRadius
+            this.edges = edges
+            cardStyle = style
+            night = isNight
+            this.solid = isSolid
+            val width = bounds.width().toFloat()
+            val height = bounds.height().toFloat()
+            edge.shader =
+                edges?.let {
+                    LinearGradient(
+                        bounds.left.toFloat(),
+                        bounds.top.toFloat(),
+                        bounds.left + minOf(width, height * 2),
+                        bounds.bottom.toFloat(),
+                        it,
+                        null,
+                        Shader.TileMode.CLAMP,
+                    )
+                }
+        }
+
+        path.rewind()
+        path.addRoundRect(
+            bounds.left.toFloat(),
+            bounds.top.toFloat(),
+            bounds.right.toFloat(),
+            bounds.bottom.toFloat(),
+            radii,
+            Path.Direction.CW,
+        )
+
+        canvas.save()
+        canvas.clipPath(path)
+        blur?.let {
+            it.setCornerRadius(maxRadius)
+            it.setBounds(bounds.left, bounds.top, bounds.right, bounds.bottom)
+            it.draw(canvas)
+        }
+        val isChosen = Color.alpha(color) > CHOSEN
+        val fill = hunGlass.volumeGround.toArgb()
+        if (!isChosen || isSolid) canvas.drawColor(fill)
+        if (isChosen) canvas.drawColor(color)
+        if (style.rim >= 0f && !isSolid) {
+            rim.draw(
+                canvas,
+                bounds.left.toFloat(),
+                bounds.top.toFloat(),
+                bounds.right.toFloat(),
+                bounds.bottom.toFloat(),
+                topRadius,
+                if (isNight) style.rim * .8f else style.rim,
+                density,
+                bottomRadius = bottomRadius,
+            )
+        } else if (edges != null) {
+            canvas.drawPath(path, edge)
+        }
+        canvas.restore()
+        return true
+    }
+
+    private fun readSolidColors(context: Context, isNight: Boolean): SolidColors =
+        try {
+            fun color(id: Int) = ComposeColor(context.getColor(id))
+            if (isNight) {
+                val block = color(android.R.color.system_accent2_800)
+                SolidColors(block, block, lerp(ComposeColor.Black, block, 0.32f))
+            } else {
+                SolidColors(
+                    color(android.R.color.system_accent2_10),
+                    color(android.R.color.system_accent2_200),
+                    color(android.R.color.system_accent2_100),
+                )
+            }
+        } catch (_: Throwable) {
+            SolidColors.Usual
+        }
+
     private companion object {
         const val CHOSEN = 200
+        const val GLASS_INTENSITY_KEY = "henshin_glass_intensity"
     }
 }

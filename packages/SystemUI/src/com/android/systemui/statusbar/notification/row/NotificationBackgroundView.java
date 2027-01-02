@@ -132,7 +132,8 @@ public class NotificationBackgroundView extends View implements Dumpable,
             }
 
             if (!NotificationAddXOnHoverToDismiss.isEnabled()) {
-                if (mBackgroundBlurDrawable != null && HenshinCards.getGlass() == null) {
+                if (mBackgroundBlurDrawable != null && HenshinCards.getGlass() == null
+                        && !mHenshinCard.canDrawHeadsUp()) {
                     draw(canvas, mBackgroundBlurDrawable);
                 } else {
                     draw(canvas, mBackground);
@@ -150,7 +151,8 @@ public class NotificationBackgroundView extends View implements Dumpable,
             if (mDrawDismissButtonCutout) {
                 canvas.clipPath(calculateDismissButtonCutoutPath(backgroundBounds));
             }
-            if (mBackgroundBlurDrawable != null && HenshinCards.getGlass() == null) {
+            if (mBackgroundBlurDrawable != null && HenshinCards.getGlass() == null
+                    && !mHenshinCard.canDrawHeadsUp()) {
                 mBackgroundBlurDrawable.setBounds(backgroundBounds);
                 mBackgroundBlurDrawable.draw(canvas);
             } else if (mBackground != null) {
@@ -267,10 +269,18 @@ public class NotificationBackgroundView extends View implements Dumpable,
         drawable.draw(canvas);
     }
 
+    /** Marks whether this background currently belongs to a floating heads-up notification. */
+    public void setHeadsUp(boolean headsUp) {
+        mHenshinCard.setHeadsUp(headsUp);
+    }
+
     /** Whether this has the opaque color, which cards without a color get if nothing is blurred. */
     private boolean isPlain() {
-        return Color.alpha(mTintColor) == 255 && mTintColor == mContext.getColor(
-                com.android.internal.R.color.materialColorSurfaceContainer);
+        return Color.alpha(mTintColor) == 255 && (
+                mTintColor == mContext.getColor(
+                        com.android.internal.R.color.materialColorSurfaceContainer)
+                || mTintColor == mContext.getColor(
+                        com.android.internal.R.color.materialColorSurfaceContainerHigh));
     }
 
     @Override

@@ -967,9 +967,14 @@ public class ExpandableNotificationRow extends ActivatableNotificationView
         } else if (isAboveShelf() != wasAboveShelf) {
             mAboveShelfChangedListener.onAboveShelfStateChanged(!wasAboveShelf);
         }
+        updateBackgroundHeadsUp();
         if (notificationRowTransparency()) {
             updateBackgroundTint();
         }
+    }
+
+    private void updateBackgroundHeadsUp() {
+        mBackgroundNormal.setHeadsUp(isHeadsUpState() || isPinned());
     }
 
     /**
@@ -1379,6 +1384,7 @@ public class ExpandableNotificationRow extends ActivatableNotificationView
             setUserExpanded(true);
         }
 
+        updateBackgroundHeadsUp();
         if (notificationRowTransparency()) {
             updateBackgroundTint();
         }
@@ -1936,6 +1942,7 @@ public class ExpandableNotificationRow extends ActivatableNotificationView
         if (isAboveShelf() != wasAboveShelf) {
             mAboveShelfChangedListener.onAboveShelfStateChanged(!wasAboveShelf);
         }
+        updateBackgroundHeadsUp();
         if (notificationRowTransparency()) {
             updateBackgroundTint();
         }
