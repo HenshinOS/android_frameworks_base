@@ -41,6 +41,7 @@ import android.widget.ImageView;
 import android.widget.TextView;
 
 import com.android.internal.R;
+import com.android.systemui.henshin.toast.HenshinToast;
 import com.android.systemui.plugins.ToastPlugin;
 
 /**
@@ -212,6 +213,7 @@ public class SystemUIToast implements ToastPlugin.Toast {
                 }
             }
         }
+        HenshinToast.apply(mContext, toastView, textView, iconView);
         return toastView;
     }
 

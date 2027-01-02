@@ -16,11 +16,11 @@
 
 package com.android.systemui.toast
 
+import android.animation.AnimatorSet
 import android.animation.ObjectAnimator
 import android.view.View
 import android.view.animation.LinearInterpolator
 import android.view.animation.PathInterpolator
-import android.animation.AnimatorSet
 
 class ToastDefaultAnimation {
     /**
@@ -36,34 +36,39 @@ class ToastDefaultAnimation {
             if (icon == null || text == null) {
                 return null
             }
+            val density = view.resources.displayMetrics.density
             val linearInterp = LinearInterpolator()
-            val scaleInterp = PathInterpolator(0f, 0f, 0f, 1f)
-            val sX = ObjectAnimator.ofFloat(view, "scaleX", 0.9f, 1f).apply {
-                interpolator = scaleInterp
-                duration = 333
+            val springInterp = PathInterpolator(0.22f, 1.10f, 0.36f, 1f)
+            val sX = ObjectAnimator.ofFloat(view, "scaleX", 0.92f, 1f).apply {
+                interpolator = springInterp
+                duration = 280
             }
-            val sY = ObjectAnimator.ofFloat(view, "scaleY", 0.9f, 1f).apply {
-                interpolator = scaleInterp
-                duration = 333
+            val sY = ObjectAnimator.ofFloat(view, "scaleY", 0.92f, 1f).apply {
+                interpolator = springInterp
+                duration = 280
+            }
+            val tY = ObjectAnimator.ofFloat(view, "translationY", 14f * density, 0f).apply {
+                interpolator = springInterp
+                duration = 280
             }
             val vA = ObjectAnimator.ofFloat(view, "alpha", 0f, 1f).apply {
                 interpolator = linearInterp
-                duration = 66
+                duration = 90
             }
-            text.alpha = 0f // Set now otherwise won't apply until start delay
+            text.alpha = 0f
             val tA = ObjectAnimator.ofFloat(text, "alpha", 0f, 1f).apply {
                 interpolator = linearInterp
-                duration = 283
-                startDelay = 50
+                duration = 190
+                startDelay = 40
             }
-            icon.alpha = 0f // Set now otherwise won't apply until start delay
+            icon.alpha = 0f
             val iA = ObjectAnimator.ofFloat(icon, "alpha", 0f, 1f).apply {
                 interpolator = linearInterp
-                duration = 283
-                startDelay = 50
+                duration = 190
+                startDelay = 40
             }
             return AnimatorSet().apply {
-                playTogether(sX, sY, vA, tA, iA)
+                playTogether(sX, sY, tY, vA, tA, iA)
             }
         }
 
@@ -74,43 +79,47 @@ class ToastDefaultAnimation {
             if (icon == null || text == null) {
                 return null
             }
+            val density = view.resources.displayMetrics.density
             val linearInterp = LinearInterpolator()
-            val scaleInterp = PathInterpolator(0.3f, 0f, 1f, 1f)
-            val viewScaleX = ObjectAnimator.ofFloat(view, "scaleX", 1f, 0.9f).apply {
-                interpolator = scaleInterp
-                duration = 250
+            val exitInterp = PathInterpolator(0.3f, 0f, 1f, 1f)
+            val viewScaleX = ObjectAnimator.ofFloat(view, "scaleX", 1f, 0.94f).apply {
+                interpolator = exitInterp
+                duration = 150
             }
-            val viewScaleY = ObjectAnimator.ofFloat(view, "scaleY", 1f, 0.9f).apply {
-                interpolator = scaleInterp
-                duration = 250
+            val viewScaleY = ObjectAnimator.ofFloat(view, "scaleY", 1f, 0.94f).apply {
+                interpolator = exitInterp
+                duration = 150
             }
-            val viewElevation = ObjectAnimator.ofFloat(view, "elevation",
-                view.elevation, 0f).apply {
+            val viewTranslateY = ObjectAnimator.ofFloat(view, "translationY", 0f, 6f * density).apply {
+                interpolator = exitInterp
+                duration = 150
+            }
+            val viewElevation = ObjectAnimator.ofFloat(view, "elevation", view.elevation, 0f).apply {
                 interpolator = linearInterp
-                duration = 40
-                startDelay = 150
+                duration = 150
             }
             val viewAlpha = ObjectAnimator.ofFloat(view, "alpha", 1f, 0f).apply {
                 interpolator = linearInterp
-                duration = 100
-                startDelay = 150
+                duration = 150
             }
             val textAlpha = ObjectAnimator.ofFloat(text, "alpha", 1f, 0f).apply {
                 interpolator = linearInterp
-                duration = 166
+                duration = 110
             }
             val iconAlpha = ObjectAnimator.ofFloat(icon, "alpha", 1f, 0f).apply {
                 interpolator = linearInterp
-                duration = 166
+                duration = 110
             }
             return AnimatorSet().apply {
                 playTogether(
                     viewScaleX,
                     viewScaleY,
+                    viewTranslateY,
                     viewElevation,
                     viewAlpha,
                     textAlpha,
-                    iconAlpha)
+                    iconAlpha,
+                )
             }
         }
     }
