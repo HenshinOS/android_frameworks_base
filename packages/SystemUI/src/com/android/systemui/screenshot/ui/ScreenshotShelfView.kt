@@ -243,6 +243,11 @@ class ScreenshotShelfView(context: Context, attrs: AttributeSet? = null) :
         val padding = FloatingWindowUtil.dpToPx(displayMetrics, -1 * TOUCH_PADDING_DP).toInt()
         swipeRegion.addInsetView(screenshotPreview, padding)
         swipeRegion.addInsetView(actionsContainerBackground, padding)
+        findViewById<View>(R.id.screenshot_dismiss_button)?.let {
+            if (it.visibility == View.VISIBLE) {
+                swipeRegion.addInsetView(it, padding)
+            }
+        }
         findViewById<View>(R.id.screenshot_message_container)?.let {
             swipeRegion.addInsetView(it, padding)
         }

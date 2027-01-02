@@ -30,6 +30,7 @@ import android.widget.LinearLayout
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import com.android.systemui.henshin.screenshot.HenshinScreenshot
 import com.android.systemui.lifecycle.repeatWhenAttached
 import com.android.systemui.res.R
 import com.android.systemui.screenshot.ScreenshotEvent
@@ -69,17 +70,44 @@ constructor(private val buttonViewBinder: ActionButtonViewBinder) {
         val previewView: ImageView = view.requireViewById(R.id.screenshot_preview)
         val previewViewBlur: ImageView = view.requireViewById(R.id.screenshot_preview_blur)
         val previewBorder = view.requireViewById<View>(R.id.screenshot_preview_border)
-        previewView.clipToOutline = true
-        previewViewBlur.clipToOutline = true
+        val dismissButton: ImageView = view.requireViewById(R.id.screenshot_dismiss_button)
+        val actionsContainerBackground: View = view.requireViewById(R.id.actions_container_background)
+        val messageContainer: View? = view.findViewById(R.id.screenshot_message_container)
         val actionsContainer: LinearLayout = view.requireViewById(R.id.screenshot_actions)
         val scrollingScrim: ImageView = view.requireViewById(R.id.screenshot_scrolling_scrim)
         val scrollablePreview: ImageView = view.requireViewById(R.id.screenshot_scrollable_preview)
         val badgeView = view.requireViewById<ImageView>(R.id.screenshot_badge)
 
+        var henshinTheme =
+            HenshinScreenshot.apply(
+                context = view.context,
+                bezelView = previewBorder,
+                previewView = previewView,
+                previewBlurView = previewViewBlur,
+                actionsContainer = actionsContainerBackground,
+                closeButton = dismissButton,
+                messageContainer = messageContainer,
+            )
+        scrollablePreview.elevation = previewView.elevation + 0.5f * henshinTheme.density
+        badgeView.elevation = previewView.elevation + 1f * henshinTheme.density
+        dismissButton.setOnClickListener {
+            onDismissalRequested(ScreenshotEvent.SCREENSHOT_DISMISSED_OTHER, null)
+        }
+
         // use immediate dispatcher to ensure screenshot bitmap is set before animation
         view.repeatWhenAttached(Dispatchers.Main.immediate) {
             lifecycleScope.launch {
                 repeatOnLifecycle(Lifecycle.State.STARTED) {
+                    henshinTheme =
+                        HenshinScreenshot.apply(
+                            context = view.context,
+                            bezelView = previewBorder,
+                            previewView = previewView,
+                            previewBlurView = previewViewBlur,
+                            actionsContainer = actionsContainerBackground,
+                            closeButton = dismissButton,
+                            messageContainer = messageContainer,
+                        )
                     launch {
                         viewModel.preview.collect { bitmap ->
                             if (bitmap != null) {
@@ -87,9 +115,11 @@ constructor(private val buttonViewBinder: ActionButtonViewBinder) {
                                 setScreenshotBitmap(previewViewBlur, bitmap)
                                 previewView.visibility = View.VISIBLE
                                 previewBorder.visibility = View.VISIBLE
+                                dismissButton.visibility = View.VISIBLE
                             } else {
                                 previewView.visibility = View.GONE
                                 previewBorder.visibility = View.GONE
+                                dismissButton.visibility = View.GONE
                             }
                         }
                     }
@@ -143,6 +173,7 @@ constructor(private val buttonViewBinder: ActionButtonViewBinder) {
                                 viewModel.animationState.value,
                                 view,
                                 layoutInflater,
+                                henshinTheme,
                             )
                         }
                     }
@@ -153,6 +184,7 @@ constructor(private val buttonViewBinder: ActionButtonViewBinder) {
                                 animationState,
                                 view,
                                 layoutInflater,
+                                henshinTheme,
                             )
                         }
                     }
@@ -166,6 +198,7 @@ constructor(private val buttonViewBinder: ActionButtonViewBinder) {
         animationState: AnimationState,
         view: ScreenshotShelfView,
         layoutInflater: LayoutInflater,
+        henshinTheme: HenshinScreenshot.Theme,
     ) {
         val actionsContainer: LinearLayout = view.requireViewById(R.id.screenshot_actions)
         val visibleActions =
@@ -194,9 +227,16 @@ constructor(private val buttonViewBinder: ActionButtonViewBinder) {
 
         for ((index, action) in visibleActions.withIndex()) {
             val currentView: View? = actionsContainer.getChildAt(index)
+            val hasText = !action.appearance.label.isNullOrEmpty()
             if (action.id == currentView?.tag) {
                 // Same ID, update the display
                 buttonViewBinder.bind(currentView, action)
+                HenshinScreenshot.styleActionChip(
+                    currentView,
+                    hasText,
+                    action.appearance.tint,
+                    henshinTheme,
+                )
             } else {
                 // Different ID. Removals have already happened so this must
                 // mean that the new action must be inserted here.
@@ -204,6 +244,12 @@ constructor(private val buttonViewBinder: ActionButtonViewBinder) {
                     layoutInflater.inflate(R.layout.shelf_action_chip, actionsContainer, false)
                 actionsContainer.addView(actionButton, index)
                 buttonViewBinder.bind(actionButton, action)
+                HenshinScreenshot.styleActionChip(
+                    actionButton,
+                    hasText,
+                    action.appearance.tint,
+                    henshinTheme,
+                )
             }
         }
     }
@@ -211,7 +257,9 @@ constructor(private val buttonViewBinder: ActionButtonViewBinder) {
     private fun setScreenshotBitmap(screenshotPreview: ImageView, bitmap: Bitmap) {
         screenshotPreview.setImageBitmap(bitmap)
         val hasPortraitAspectRatio = bitmap.width < bitmap.height
-        val fixedSize = screenshotPreview.resources.getDimensionPixelSize(R.dimen.overlay_x_scale)
+        val fixedSize =
+            (HenshinScreenshot.PREVIEW_WIDTH_DP * screenshotPreview.resources.displayMetrics.density)
+                .toInt()
         val params: ViewGroup.LayoutParams = screenshotPreview.layoutParams
         if (hasPortraitAspectRatio) {
             params.width = fixedSize
@@ -235,7 +283,9 @@ constructor(private val buttonViewBinder: ActionButtonViewBinder) {
         if (bitmap == null) {
             return
         }
-        val fixedSize = scrollablePreview.resources.getDimensionPixelSize(R.dimen.overlay_x_scale)
+        val fixedSize =
+            (HenshinScreenshot.PREVIEW_WIDTH_DP * scrollablePreview.resources.displayMetrics.density)
+                .toInt()
         val inPortrait =
             scrollablePreview.resources.configuration.orientation ==
                 Configuration.ORIENTATION_PORTRAIT

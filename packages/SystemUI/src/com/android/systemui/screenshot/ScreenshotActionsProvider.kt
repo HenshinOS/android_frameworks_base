@@ -111,7 +111,7 @@ constructor(
 
         actionsCallback.provideActionButton(
             ActionButtonAppearance(
-                AppCompatResources.getDrawable(context, R.drawable.ic_screenshot_share),
+                AppCompatResources.getDrawable(context, R.drawable.ic_henshin_screenshot_share),
                 null,
                 context.resources.getString(R.string.screenshot_share_description),
             ),
@@ -155,7 +155,7 @@ constructor(
             // thumbnail serves the same action.
             actionsCallback.provideActionButton(
                 ActionButtonAppearance(
-                    AppCompatResources.getDrawable(context, R.drawable.ic_screenshot_edit),
+                    AppCompatResources.getDrawable(context, R.drawable.ic_henshin_screenshot_edit),
                     null,
                     context.resources.getString(R.string.screenshot_edit_description),
                 ),
@@ -202,7 +202,7 @@ constructor(
 
         actionsCallback.provideActionButton(
             ActionButtonAppearance(
-                AppCompatResources.getDrawable(context, R.drawable.ic_screenshot_delete),
+                AppCompatResources.getDrawable(context, R.drawable.ic_henshin_screenshot_delete),
                 null,
                 context.resources.getString(R.string.screenshot_delete_description),
             ),
@@ -223,7 +223,7 @@ constructor(
         if (!addedScrollChip) {
             actionsCallback.provideActionButton(
                 ActionButtonAppearance(
-                    AppCompatResources.getDrawable(context, R.drawable.ic_screenshot_scroll),
+                    AppCompatResources.getDrawable(context, R.drawable.ic_henshin_screenshot_scroll),
                     null,
                     context.resources.getString(R.string.screenshot_scroll_label),
                 ),

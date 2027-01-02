@@ -52,12 +52,12 @@
             app:layout_constraintBottom_toTopOf="@id/actions_container_background"/>
         <ImageView
             android:id="@+id/screenshot_preview"
-            android:layout_width="@dimen/overlay_x_scale"
+            android:layout_width="96dp"
             android:layout_height="wrap_content"
             android:layout_marginStart="@dimen/overlay_border_width"
             android:layout_marginBottom="@dimen/overlay_border_width"
             android:layout_gravity="center"
-            android:elevation="4dp"
+            android:elevation="6dp"
             android:scaleType="fitEnd"
             android:background="@drawable/overlay_preview_background"
             android:adjustViewBounds="true"
@@ -67,25 +67,43 @@
         <!--  Keep the same dimension with screenshot_preview.  -->
         <ImageView
             android:id="@+id/screenshot_preview_blur"
-            android:layout_width="@dimen/overlay_x_scale"
+            android:layout_width="96dp"
             android:layout_height="wrap_content"
             android:layout_marginStart="@dimen/overlay_border_width"
             android:layout_marginBottom="@dimen/overlay_border_width"
             android:layout_gravity="center"
-            android:elevation="4dp"
+            android:elevation="6dp"
             android:scaleType="fitEnd"
             android:background="@drawable/overlay_preview_background"
             android:adjustViewBounds="true"
             android:visibility="invisible"
             app:layout_constraintStart_toStartOf="@id/screenshot_preview_border"
             app:layout_constraintBottom_toBottomOf="@id/screenshot_preview_border"/>
+        <ImageView
+            android:id="@+id/screenshot_dismiss_button"
+            android:layout_width="30dp"
+            android:layout_height="30dp"
+            android:padding="7dp"
+            android:elevation="8dp"
+            android:scaleType="centerInside"
+            android:clickable="true"
+            android:focusable="true"
+            android:visibility="gone"
+            android:src="@drawable/ic_henshin_screenshot_close"
+            android:contentDescription="@string/screenshot_dismiss_description"
+            app:layout_constraintTop_toTopOf="@id/screenshot_preview_border"
+            app:layout_constraintBottom_toTopOf="@id/screenshot_preview_border"
+            app:layout_constraintStart_toEndOf="@id/screenshot_preview_border"
+            app:layout_constraintEnd_toEndOf="@id/screenshot_preview_border"/>
         <!-- Action bar should be drawn on top of the thumbnail -->
         <FrameLayout
             android:id="@+id/actions_container_background"
             android:visibility="gone"
             android:layout_height="wrap_content"
             android:layout_width="wrap_content"
-            android:elevation="4dp"
+            android:layout_marginStart="@dimen/overlay_action_container_minimum_edge_spacing"
+            android:layout_marginEnd="@dimen/overlay_action_container_minimum_edge_spacing"
+            android:elevation="6dp"
             android:background="@drawable/shelf_action_chip_container_background"
             app:layout_constraintStart_toStartOf="parent"
             app:layout_constraintBottom_toTopOf="@id/guideline"
@@ -94,8 +112,8 @@
                 android:id="@+id/actions_container"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginVertical="@dimen/overlay_action_container_padding_vertical"
-                android:layout_marginHorizontal="@dimen/overlay_action_chip_margin_start"
+                android:layout_marginVertical="3dp"
+                android:layout_marginHorizontal="6dp"
                 android:background="@drawable/shelf_action_container_clipping_shape"
                 android:clipToOutline="true"
                 android:scrollbars="none">
@@ -103,8 +121,7 @@
                     android:id="@+id/screenshot_actions"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:showDividers="middle"
-                    android:divider="@drawable/shelf_action_chip_divider"
+                    android:showDividers="none"
                     android:animateLayoutChanges="true"
                     android:orientation="horizontal" />
             </HorizontalScrollView>
