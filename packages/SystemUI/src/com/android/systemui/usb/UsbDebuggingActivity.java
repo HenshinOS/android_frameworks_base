@@ -40,6 +40,7 @@ import android.widget.CheckBox;
 import com.android.internal.app.AlertActivity;
 import com.android.internal.app.AlertController;
 import com.android.systemui.broadcast.BroadcastDispatcher;
+import com.android.systemui.henshin.dialog.HenshinSystemDialog;
 import com.android.systemui.res.R;
 
 import javax.inject.Inject;
@@ -102,6 +103,7 @@ public class UsbDebuggingActivity extends AlertActivity
         window.setCloseOnTouchOutside(false);
 
         setupAlert();
+        HenshinSystemDialog.apply(this, window);
     }
 
     @Override

@@ -43,6 +43,7 @@ import androidx.annotation.StyleRes;
 
 import com.android.systemui.Dependency;
 import com.android.systemui.animation.DialogTransitionAnimator;
+import com.android.systemui.henshin.dialog.HenshinSystemDialog;
 import com.android.systemui.broadcast.BroadcastDispatcher;
 import com.android.systemui.dagger.qualifiers.Application;
 import com.android.systemui.res.R;
@@ -315,6 +316,7 @@ public class SystemUIDialog extends AlertDialog {
         mLastConfigurationHeightDp = config.screenHeightDp;
         final Window window = getWindow();
         updateWindowSize(window);
+        HenshinSystemDialog.applyIfStandardDialog(getContext(), window);
 
         for (int i = 0; i < mOnCreateRunnables.size(); i++) {
             mOnCreateRunnables.get(i).run();
@@ -408,6 +410,7 @@ public class SystemUIDialog extends AlertDialog {
             mDialogManager.setShowing(/* dialog= */ this, /* showing= */true);
         }
 
+        HenshinSystemDialog.refreshButtons(getContext(), getWindow());
         mDelegate.onStart(this);
         start();
     }
