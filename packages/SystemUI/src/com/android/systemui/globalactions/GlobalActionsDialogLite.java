@@ -115,6 +115,9 @@ import androidx.lifecycle.LifecycleRegistry;
 
 import com.android.app.animation.Interpolators;
 import com.android.internal.R;
+import com.android.systemui.henshin.volume.HenshinGlass;
+import com.android.systemui.henshin.power.HenshinPowerMenu;
+import android.widget.FrameLayout;
 import com.android.internal.annotations.VisibleForTesting;
 import com.android.internal.colorextraction.ColorExtractor;
 import com.android.internal.colorextraction.ColorExtractor.GradientColors;
@@ -680,7 +683,12 @@ public class GlobalActionsDialogLite implements DialogInterface.OnDismissListene
         WindowManager.LayoutParams attrs = dialog.getWindow().getAttributes();
         attrs.setTitle("GlobalActionsDialogLite");
         attrs.layoutInDisplayCutoutMode = LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS;
-        if (isVolumeAndPowerBlurEnabled() && mTranslucentPowerMenu) {
+        boolean isHenshinSolid = Settings.Secure.getIntForUser(
+                mContext.getContentResolver(),
+                HenshinGlass.MATERIAL,
+                0,
+                UserHandle.USER_CURRENT) == HenshinGlass.SOLID;
+        if (isVolumeAndPowerBlurEnabled() && mTranslucentPowerMenu && !isHenshinSolid) {
             attrs.flags |= WindowManager.LayoutParams.FLAG_BLUR_BEHIND;
             attrs.setBlurBehindRadius(mContext.getResources().getDimensionPixelSize(
                     com.android.systemui.res.R.dimen.global_actions_blur_radius));
@@ -980,12 +988,113 @@ public class GlobalActionsDialogLite implements DialogInterface.OnDismissListene
                 this::onRefresh,
                 () -> rescheduleBurnInTimeout(mGlobalActionDialogTimeout)
         );
+        mDelegate.setHenshinPowerCallbacks(
+                createHenshinPowerCallbacks(),
+                hasActionInLists(EmergencyAction.class),
+                hasActionInLists(LockDownAction.class));
         SystemUIDialog dialog = mDelegate.createDialog();
 
         dialog.setOnDismissListener(this);
         dialog.setOnShowListener(this);
 
         return dialog;
+    }
+
+    private boolean hasActionInLists(Class<? extends Action> type) {
+        for (Action action : mItems) {
+            if (type.isInstance(action)) return true;
+        }
+        for (Action action : mOverflowItems) {
+            if (type.isInstance(action)) return true;
+        }
+        for (Action action : mPowerItems) {
+            if (type.isInstance(action)) return true;
+        }
+        return false;
+    }
+
+    private @Nullable Action findActionInLists(Class<? extends Action> type) {
+        for (Action action : mItems) {
+            if (type.isInstance(action)) return action;
+        }
+        for (Action action : mOverflowItems) {
+            if (type.isInstance(action)) return action;
+        }
+        for (Action action : mPowerItems) {
+            if (type.isInstance(action)) return action;
+        }
+        return null;
+    }
+
+    private HenshinPowerMenu.Callbacks createHenshinPowerCallbacks() {
+        return new HenshinPowerMenu.Callbacks() {
+            @Override
+            public void onPowerOff() {
+                if (ActivityManager.isUserAMonkey()) return;
+                mUiEventLogger.log(GlobalActionsEvent.GA_SHUTDOWN_PRESS);
+                dismissDialog();
+                mWindowManagerFuncs.shutdown();
+            }
+
+            @Override
+            public void onRestartSystem() {
+                if (ActivityManager.isUserAMonkey()) return;
+                mUiEventLogger.log(GlobalActionsEvent.GA_REBOOT_PRESS);
+                dismissDialog();
+                mWindowManagerFuncs.reboot(false, null);
+            }
+
+            @Override
+            public void onRestartRecovery() {
+                if (ActivityManager.isUserAMonkey()) return;
+                dismissDialog();
+                mWindowManagerFuncs.reboot(false, PowerManager.REBOOT_RECOVERY);
+            }
+
+            @Override
+            public void onRestartFastboot() {
+                if (ActivityManager.isUserAMonkey()) return;
+                dismissDialog();
+                mWindowManagerFuncs.reboot(false, PowerManager.REBOOT_BOOTLOADER);
+            }
+
+            @Override
+            public void onRestartFastbootd() {
+                if (ActivityManager.isUserAMonkey()) return;
+                dismissDialog();
+                mWindowManagerFuncs.reboot(false, PowerManager.REBOOT_FASTBOOT);
+            }
+
+            @Override
+            public void onEmergency() {
+                Action emergency = findActionInLists(EmergencyAction.class);
+                dismissDialog();
+                if (emergency != null) {
+                    emergency.onPress();
+                } else {
+                    new EmergencyDialerAction().onPress();
+                }
+            }
+
+            @Override
+            public void onLockdown() {
+                Action lockdown = findActionInLists(LockDownAction.class);
+                dismissDialog();
+                if (lockdown != null) {
+                    lockdown.onPress();
+                }
+            }
+
+            @Override
+            public void onDismiss() {
+                dismissDialog();
+            }
+
+            @Override
+            public void onInteraction() {
+                rescheduleBurnInTimeout(mGlobalActionDialogTimeout);
+            }
+        };
     }
 
     void rescheduleBurnInTimeout(int timeout) {
@@ -2926,6 +3035,12 @@ public class GlobalActionsDialogLite implements DialogInterface.OnDismissListene
         SystemUIDialog mCurrentDialog;
         private GlobalActionsLayoutLite mGlobalActionsLayout;
         @Nullable
+        private HenshinPowerMenu.Handle mHenshinPowerHandle;
+        @Nullable
+        private HenshinPowerMenu.Callbacks mHenshinPowerCallbacks;
+        private boolean mHenshinShowEmergency;
+        private boolean mHenshinShowLockdown;
+        @Nullable
         private ScrimDrawable mBackgroundDrawable;
         @Nullable
         private Dialog mPowerOptionsDialog;
@@ -2938,9 +3053,21 @@ public class GlobalActionsDialogLite implements DialogInterface.OnDismissListene
         private float mInitialWindowDimAmount;
 
         private final OnBackInvokedCallback mOnBackInvokedCallback = () -> {
+            if (mHenshinPowerHandle != null && mHenshinPowerHandle.handleBack()) {
+                return;
+            }
             logOnBackInvocation();
             dismiss();
         };
+
+        void setHenshinPowerCallbacks(
+                @Nullable HenshinPowerMenu.Callbacks callbacks,
+                boolean showEmergency,
+                boolean showLockdown) {
+            mHenshinPowerCallbacks = callbacks;
+            mHenshinShowEmergency = showEmergency;
+            mHenshinShowLockdown = showLockdown;
+        }
 
         @VisibleForTesting
         final GestureDetector.SimpleOnGestureListener mGestureListener =
@@ -3135,6 +3262,29 @@ public class GlobalActionsDialogLite implements DialogInterface.OnDismissListene
         }
 
         private void initializeLayout(@NonNull SystemUIDialog dialog) {
+            if (mHenshinPowerCallbacks != null) {
+                FrameLayout root = new FrameLayout(dialog.getContext());
+                mHenshinPowerHandle = HenshinPowerMenu.createHandle(
+                        dialog,
+                        dialog.getBlurInteractor(),
+                        mHenshinShowEmergency,
+                        mHenshinShowLockdown,
+                        mHenshinPowerCallbacks);
+                root.addView(mHenshinPowerHandle.getView(),
+                        new FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT));
+                dialog.setContentView(root);
+                fixNavBarClipping(dialog);
+                if (mBackgroundDrawable == null) {
+                    mBackgroundDrawable = new ScrimDrawable();
+                }
+                int user = mSelectedUserInteractor.getSelectedUserId();
+                boolean userHasTrust = mKeyguardUpdateMonitor.getUserHasTrust(user);
+                if (mKeyguardShowing && userHasTrust) {
+                    mLockPatternUtils.requireCredentialEntry(user);
+                    showSmartLockDisabledMessage(dialog.getContext(), root);
+                }
+                return;
+            }
             dialog.setContentView(com.android.systemui.res.R.layout.global_actions_grid_lite);
             fixNavBarClipping(dialog);
 
@@ -3236,7 +3386,9 @@ public class GlobalActionsDialogLite implements DialogInterface.OnDismissListene
 
         @Override
         public void onStart(@NonNull SystemUIDialog dialog) {
-            mGlobalActionsLayout.updateList();
+            if (mGlobalActionsLayout != null) {
+                mGlobalActionsLayout.updateList();
+            }
             mLightBarController.setGlobalActionsVisible(true);
 
             mColorExtractor.addOnColorsChangedListener(this);
@@ -3257,8 +3409,14 @@ public class GlobalActionsDialogLite implements DialogInterface.OnDismissListene
          * @param initialValue The initial unlock status of the device.
          */
         private void dismissWhenUnlockStatusChanges(boolean initialValue) {
+            View anchor = mGlobalActionsLayout != null
+                    ? mGlobalActionsLayout
+                    : (mHenshinPowerHandle != null ? mHenshinPowerHandle.getView() : null);
+            if (anchor == null) {
+                return;
+            }
             collectFlow(
-                    mGlobalActionsLayout,
+                    anchor,
                     mDeviceEntryInteractor.isUnlocked(),
                     newValue -> {
                         if (newValue != initialValue) {
@@ -3378,41 +3536,55 @@ public class GlobalActionsDialogLite implements DialogInterface.OnDismissListene
                 float progress = (float) valueAnimator.getAnimatedValue();
 
                 float alpha = isEnter ? progress : 1 - progress;
-                mGlobalActionsLayout.setAlpha(alpha);
-                window.setDimAmount(mInitialWindowDimAmount * alpha);
+                if (mGlobalActionsLayout != null) {
+                    mGlobalActionsLayout.setAlpha(alpha);
+                    window.setDimAmount(mInitialWindowDimAmount * alpha);
 
-                // TODO(b/213872558): Support devices that don't have their power button on the
-                // right.
-                float translation =
-                        isEnter ? translationPx * (1 - progress) : translationPx * progress;
-                switch (rotation) {
-                    case Surface.ROTATION_0:
-                        mGlobalActionsLayout.setTranslationX(translation);
-                        break;
-                    case Surface.ROTATION_90:
-                        mGlobalActionsLayout.setTranslationY(-translation);
-                        break;
-                    case Surface.ROTATION_180:
-                        mGlobalActionsLayout.setTranslationX(-translation);
-                        break;
-                    case Surface.ROTATION_270:
-                        mGlobalActionsLayout.setTranslationY(translation);
-                        break;
+                    // TODO(b/213872558): Support devices that don't have their power button on the
+                    // right.
+                    float translation =
+                            isEnter ? translationPx * (1 - progress) : translationPx * progress;
+                    switch (rotation) {
+                        case Surface.ROTATION_0:
+                            mGlobalActionsLayout.setTranslationX(translation);
+                            break;
+                        case Surface.ROTATION_90:
+                            mGlobalActionsLayout.setTranslationY(-translation);
+                            break;
+                        case Surface.ROTATION_180:
+                            mGlobalActionsLayout.setTranslationX(-translation);
+                            break;
+                        case Surface.ROTATION_270:
+                            mGlobalActionsLayout.setTranslationY(translation);
+                            break;
+                    }
+                } else if (mHenshinPowerHandle != null) {
+                    View powerView = mHenshinPowerHandle.getView();
+                    powerView.setAlpha(alpha);
+                    window.setDimAmount(mInitialWindowDimAmount * alpha);
                 }
             });
 
             animator.addListener(new AnimatorListenerAdapter() {
                 private int mPreviousLayerType;
+                private View mTargetView;
 
                 @Override
                 public void onAnimationStart(@NonNull Animator animation, boolean isReverse) {
-                    mPreviousLayerType = mGlobalActionsLayout.getLayerType();
-                    mGlobalActionsLayout.setLayerType(View.LAYER_TYPE_HARDWARE, null);
+                    mTargetView = mGlobalActionsLayout != null
+                            ? mGlobalActionsLayout
+                            : (mHenshinPowerHandle != null ? mHenshinPowerHandle.getView() : null);
+                    if (mTargetView != null) {
+                        mPreviousLayerType = mTargetView.getLayerType();
+                        mTargetView.setLayerType(View.LAYER_TYPE_HARDWARE, null);
+                    }
                 }
 
                 @Override
                 public void onAnimationEnd(Animator animation) {
-                    mGlobalActionsLayout.setLayerType(mPreviousLayerType, null);
+                    if (mTargetView != null) {
+                        mTargetView.setLayerType(mPreviousLayerType, null);
+                    }
                     if (then != null) {
                         then.run();
                     }
@@ -3505,7 +3677,9 @@ public class GlobalActionsDialogLite implements DialogInterface.OnDismissListene
             dismissUsers();
 
             // Update the list as the max number of items per row has probably changed.
-            mGlobalActionsLayout.updateList();
+            if (mGlobalActionsLayout != null) {
+                mGlobalActionsLayout.updateList();
+            }
         }
 
         private void onRotate(int from, int to) {
